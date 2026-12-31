@@ -814,7 +814,7 @@ function modConfigLines(mod, params, kitPitch = 0) {
       `env 0 0.002 ${dec.toFixed(3)} 0 0.03 env 2 0.001 ${pDec.toFixed(3)} 0 0.02 pitch_env_depth ${params.bend.toFixed(2)} ` +
       `filter_mode 0,1 filter_freq ${Math.round(params.noiseTone)} filter_res ${syRes.toFixed(2)} filter_env_depth ${Math.round(params.sweep)} ` +
       `env 1 0.001 ${fDec.toFixed(3)} 0 0.02 pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)}`,
-      `voice ${mod.vTone} vt "${mod.code}:${mod.name}"`
+      `voice ${mod.vTone} [${mod.code} ${mod.name}] vt`
     );
     return lines;
   }
@@ -842,15 +842,15 @@ function modConfigLines(mod, params, kitPitch = 0) {
       `${cyEnv}${revFm} ` +
       `pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)} bc6 ` +
       `voice_link_gate ${mod.vNoise},${mod.vClick} voice_link_sync ${mod.vNoise},${mod.vClick}`,
-      `voice ${mod.vTone} vt "${mod.code}_CYM"`,
+      `voice ${mod.vTone} [${mod.code}_CYM] vt`,
       `voice ${mod.vNoise} wave 1 midi_note ${pitch} freq_ratio 1.47 amp ${(params.noiseLvl - 4).toFixed(1)} ` +
       `filter_mode 2,1 filter_freq 5400 filter_res 2.2 ` +
       `${metalEnv} env 2 0.001 ${pDec.toFixed(3)} 0 0.02 pitch_env_depth ${params.bend.toFixed(2)} pan ${params.pan.toFixed(2)} bc6`,
-      `voice ${mod.vNoise} vt "${mod.code}_METAL"`,
+      `voice ${mod.vNoise} [${mod.code}_METAL] vt`,
       `voice ${mod.vClick} wave 6 amp ${revClick.toFixed(1)} ` +
       `filter_mode 1,1 filter_freq ${mod.clickFreq} filter_res ${mod.clickRes} env 0 0.0005 0.006 0 0.002 ` +
       `pan ${params.pan.toFixed(2)}`,
-      `voice ${mod.vClick} vt "${mod.code}_CLICK"`
+      `voice ${mod.vClick} [${mod.code}_CLICK] vt`
     );
     return lines;
   }
@@ -859,7 +859,7 @@ function modConfigLines(mod, params, kitPitch = 0) {
     `env 0 0.001 ${dec.toFixed(3)} 0 0.02 env 2 0.001 ${pDec.toFixed(3)} 0 0.02 pitch_env_depth ${params.bend.toFixed(2)} ` +
     `pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)} ` +
     `voice_link_gate ${mod.vNoise},${mod.vClick} voice_link_sync ${mod.vNoise},${mod.vClick}`,
-    `voice ${mod.vTone} vt "${mod.code}_TONE"`
+    `voice ${mod.vTone} [${mod.code}_TONE] vt`
   );
 
   // Noise voice
@@ -869,7 +869,7 @@ function modConfigLines(mod, params, kitPitch = 0) {
     `filter_mode ${noiseMode} filter_freq ${Math.round(params.noiseTone)} filter_res ${mod.noiseRes} ` +
     `env 0 0.001 ${nDec.toFixed(3)} 0 0.02 env 1 0.001 ${fDec.toFixed(3)} 0 0.02 filter_env_depth ${Math.round(params.sweep)} ` +
     `pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)}`,
-    `voice ${mod.vNoise} vt "${mod.code}_NOISE"`
+    `voice ${mod.vNoise} [${mod.code}_NOISE] vt`
   );
 
   // Click transient voice (6ms SDS-V impact click)
@@ -877,7 +877,7 @@ function modConfigLines(mod, params, kitPitch = 0) {
     `voice ${mod.vClick} wave 6 amp ${params.clickLvl.toFixed(1)} ` +
     `filter_mode 1,1 filter_freq ${mod.clickFreq} filter_res ${mod.clickRes} env 0 0.0005 0.006 0 0.002 ` +
     `pan ${params.pan.toFixed(2)}`,
-    `voice ${mod.vClick} vt "${mod.code}_CLICK"`
+    `voice ${mod.vClick} [${mod.code}_CLICK] vt`
   );
 
   return lines;
@@ -899,7 +899,7 @@ function buildModsLines() {
   const lines = [];
   // Silent FM metallic clang source (v20 from sdsv_mod_demo.sk)
   lines.push(`voice 20 wave 0 mute 1 amp 0 freq_ratio ${(m.clangRatio || 1.41).toFixed(2)} env 0 0.001 0.15 0 0.02`);
-  lines.push('voice 20 vt "CLANG_MOD"');
+  lines.push('voice 20 [CLANG_MOD] vt');
   lines.push(`reverb ${m.reverbType} 0.22 0.35 0.42`);
   lines.push(`V ${state.masterDb.toFixed(1)}`);
 
