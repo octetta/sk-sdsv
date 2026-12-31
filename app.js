@@ -1200,6 +1200,26 @@ function renderSoundKnobs() {
       onInput: (v) => syncModuleParam(mod, def.key, v)
     }));
   }
+
+  if (mod.id === 'cy') {
+    const modeWrap = document.createElement('div');
+    modeWrap.className = 'knob-wrap';
+    const lbl = document.createElement('div');
+    lbl.className = 'knob-lbl';
+    lbl.textContent = 'CY MODE';
+    const sel = document.createElement('select');
+    sel.className = 'sy-scale-select';
+    sel.style.marginTop = '10px';
+    sel.innerHTML = '<option value="hat">Hat</option><option value="crash">Crash</option><option value="rev">Rev Cym</option>';
+    sel.value = state.cyMode;
+    sel.onchange = () => {
+      state.cyMode = sel.value;
+      if (workletReady) sendSkode(modConfigLines(MODULES[5], state.kit.cy, state.mods.kitPitch).join('\n'));
+      showToast(`CY mode: ${sel.options[sel.selectedIndex].text}`);
+    };
+    modeWrap.append(lbl, sel);
+    bank.appendChild(modeWrap);
+  }
 }
 
 function renderVoiceHeader() {
@@ -1209,7 +1229,6 @@ function renderVoiceHeader() {
   $('voiceSub').textContent = mod.desc;
   $('editingLabel').textContent = `EDITING: ${mod.code} (${mod.name})`;
   $('syScaleSelect').style.display = mod.id === 'sy' ? '' : 'none';
-  $('cyModeSelect').style.display = mod.id === 'cy' ? '' : 'none';
   $('muteBtn').classList.toggle('m-on', !!state.mutes[mod.id]);
   $('soloBtn').classList.toggle('s-on', !!state.solos[mod.id]);
 }
@@ -1915,11 +1934,6 @@ function bindEvents() {
     $('flamModeBtn').classList.toggle('active', state.flamMode);
   };
   $('syScaleSelect').onchange = (e) => { state.syScale = e.target.value; };
-  $('cyModeSelect').onchange = (e) => {
-    state.cyMode = e.target.value;
-    if (workletReady) sendSkode(modConfigLines(MODULES[5], state.kit.cy, state.mods.kitPitch).join('\n'));
-    showToast(`CY mode: ${e.target.options[e.target.selectedIndex].text}`);
-  };
 
   // Hack actions
   $('reverbTypeSelect').onchange = (e) => {
