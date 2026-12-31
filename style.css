@@ -708,6 +708,9 @@ html, body {
 .step-cell.sy-on.inst-acc {
   box-shadow: inset 0 0 0 2px #7dd3fc;
 }
+.step-cell.on.accented.inst-acc {
+  box-shadow: inset 0 0 0 2px #f8fafc;
+}
 .step-cell.on.flammed::after {
   content: "F";
   font-size: 9px;
