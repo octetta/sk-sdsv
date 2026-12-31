@@ -79,7 +79,7 @@ const MODULES = [
     vTone: 18, vNoise: -1, vClick: -1, midiNoteOut: 48,
     defaults: {
       pitch: 36, bend: 0.25, decay: 0.24, toneLvl: -6, noiseLvl: -36,
-      noiseTone: 1800, sweep: 1400, clickLvl: -36, pan: 0, chorus: 18, reverb: 28
+      noiseTone: 1800, sweep: 1400, clickLvl: -36, res: 1.8, pan: 0, chorus: 18, reverb: 28
     },
     toneWave: 2, noiseRes: 1.8, clickFreq: 2000, clickRes: 1.0, noiseRatio: 0.5
   }
@@ -610,6 +610,7 @@ const state = {
   accentMode: false,
   flamMode: false,
   syScale: 'minor',
+  syWave: 2,
   cyMode: 'hat',
   crMode: 'crash',
   lockKit: false,
@@ -665,10 +666,12 @@ function modConfigLines(mod, params, kitPitch = 0) {
   const fDec = Math.max(0.02, nDec * 0.58);
 
   if (mod.id === 'sy') {
+    const syW = state.syWave ?? mod.toneWave;
+    const syRes = params.res ?? 1.8;
     lines.push(
-      `voice ${mod.vTone} wave ${mod.toneWave} midi_note ${pitch} amp ${params.toneLvl.toFixed(1)} ` +
+      `voice ${mod.vTone} wave ${syW} midi_note ${pitch} amp ${params.toneLvl.toFixed(1)} ` +
       `env 0 0.002 ${dec.toFixed(3)} 0 0.03 env 2 0.001 ${pDec.toFixed(3)} 0 0.02 pitch_env_depth ${params.bend.toFixed(2)} ` +
-      `filter_mode 0,1 filter_freq ${Math.round(params.noiseTone)} filter_res 1.8 filter_env_depth ${Math.round(params.sweep)} ` +
+      `filter_mode 0,1 filter_freq ${Math.round(params.noiseTone)} filter_res ${syRes.toFixed(2)} filter_env_depth ${Math.round(params.sweep)} ` +
       `env 1 0.001 ${fDec.toFixed(3)} 0 0.02 pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)}`,
       `voice ${mod.vTone} vt "${mod.code}:${mod.name}"`
     );
@@ -910,11 +913,13 @@ function scheduleStep(stepIdx, delaySec = 0) {
   const bank = state.banks[state.activeBank];
   const isGlobalAcc = bank.acc[stepIdx];
   const isFlam = bank.flam[stepIdx];
+  const firedIds = [];
 
   for (const mod of MODULES) {
     const st = bank.tracks[mod.id][stepIdx];
     if (!st) continue;
     if (!isModuleAudible(mod.id)) continue;
+    firedIds.push(mod.id);
     const isAcc = isGlobalAcc || st === 2;
     const vel = isAcc ? Math.min(1.25, 0.8 + state.accentGain * 0.07) : 0.78;
     const noteOverride = mod.id === 'sy' ? bank.syNotes[stepIdx] : null;
@@ -923,6 +928,26 @@ function scheduleStep(stepIdx, delaySec = 0) {
       triggerModule(mod, vel * 0.62, noteOverride, delaySec + 0.026);
     }
   }
+  return firedIds;
+}
+
+function flashFiredPads(firedIds) {
+  if (!firedIds || !firedIds.length) return;
+  const activeId = MODULES[state.selectedMod].id;
+  if (firedIds.includes(activeId)) {
+    const tp = $('triggerPadBtn');
+    tp.classList.add('hit');
+    setTimeout(() => tp.classList.remove('hit'), 85);
+  }
+  if (!$('padsDrawer').hidden) {
+    firedIds.forEach(id => {
+      const pad = document.querySelector(`.perf-hex-pad[data-mod-id="${id}"]`);
+      if (pad) {
+        pad.classList.add('hit');
+        setTimeout(() => pad.classList.remove('hit'), 85);
+      }
+    });
+  }
 }
 
 function schedulerTick() {
@@ -930,12 +955,13 @@ function schedulerTick() {
   while (nextStepTime < audioCtx.currentTime + 0.085) {
     const step = currentStep;
     const delaySec = Math.max(0, nextStepTime - audioCtx.currentTime);
-    scheduleStep(step, delaySec);
+    const firedIds = scheduleStep(step, delaySec);
     const visualDelayMs = delaySec * 1000;
     setTimeout(() => {
       if (!state.playing) return;
       state.playStep = step;
       updatePlayheadUI(step);
+      flashFiredPads(firedIds);
     }, visualDelayMs);
 
     nextStepTime += stepDurationSec(step);
@@ -1085,6 +1111,8 @@ function syncModuleParam(mod, key, val) {
   } else if (key === 'sweep') {
     const target = (mod.id === 'cy' || mod.id === 'cr' || mod.vNoise < 0) ? mod.vTone : mod.vNoise;
     sendSkode(`voice ${target} filter_env_depth ${Math.round(val)}`);
+  } else if (key === 'res' && mod.id === 'sy') {
+    sendSkode(`voice ${mod.vTone} filter_res ${val.toFixed(2)}`);
   } else if (key === 'clickLvl' && mod.vClick >= 0) {
     sendSkode(`voice ${mod.vClick} amp ${val.toFixed(1)}`);
   } else if (key === 'pan') {
@@ -1130,6 +1158,7 @@ function renderHexPads() {
     const pad = document.createElement('button');
     pad.type = 'button';
     pad.className = `perf-hex-pad mod-${mod.id}`;
+    pad.dataset.modId = mod.id;
 
     const inner = document.createElement('span');
     inner.className = 'perf-hex-inner';
@@ -1238,8 +1267,9 @@ function renderSoundKnobs() {
 
   for (const def of defs) {
     if (mod.id === 'sy' && (def.key === 'noiseLvl' || def.key === 'clickLvl')) continue;
+    const lbl = (mod.id === 'sy' && def.key === 'noiseTone') ? 'CUTOFF HZ' : def.label;
     bank.appendChild(createKnob({
-      label: def.label,
+      label: lbl,
       min: def.min, max: def.max, step: def.step,
       value: p[def.key],
       defaultVal: d[def.key],
@@ -1247,6 +1277,34 @@ function renderSoundKnobs() {
       onReleaseOnly: !!def.releaseOnly,
       onInput: (v) => syncModuleParam(mod, def.key, v)
     }));
+  }
+
+  if (mod.id === 'sy') {
+    bank.appendChild(createKnob({
+      label: 'RESO',
+      min: 0.5, max: 8.0, step: 0.1,
+      value: p.res ?? 1.8,
+      defaultVal: 1.8,
+      format: v => v.toFixed(1),
+      onInput: (v) => syncModuleParam(mod, 'res', v)
+    }));
+    const wWrap = document.createElement('div');
+    wWrap.className = 'knob-wrap';
+    const wLbl = document.createElement('div');
+    wLbl.className = 'knob-lbl';
+    wLbl.textContent = 'SY WAVE';
+    const wSel = document.createElement('select');
+    wSel.className = 'sy-scale-select';
+    wSel.style.marginTop = '10px';
+    wSel.innerHTML = '<option value="2">Saw</option><option value="1">Square</option><option value="4">Tri</option><option value="0">Sine</option>';
+    wSel.value = String(state.syWave);
+    wSel.onchange = () => {
+      state.syWave = Number(wSel.value);
+      if (workletReady) sendSkode(`voice ${mod.vTone} wave ${state.syWave}`);
+      showToast(`SY wave: ${wSel.options[wSel.selectedIndex].text}`);
+    };
+    wWrap.append(wLbl, wSel);
+    bank.appendChild(wWrap);
   }
 
   if (mod.id === 'cr') {
