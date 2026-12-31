@@ -976,6 +976,27 @@ html, body {
   white-space: pre-wrap;
   word-break: break-word;
 }
+.help-body {
+  padding: 10px 14px 12px;
+  overflow-y: auto;
+  max-height: 70vh;
+  background: #0d0f13;
+  color: #e5e7eb;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.help-grid {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 6px 10px;
+  align-items: baseline;
+}
+.help-key {
+  font-weight: 800;
+  color: #fda4af;
+  font-size: 11px;
+}
 .repl-input-row {
   display: flex;
   align-items: center;

@@ -268,17 +268,16 @@
           </div>
           <button type="button" class="btn btn-danger" id="helpCloseBtn">✕</button>
         </div>
-        <div class="repl-output" style="font-family: var(--font-ui); font-size: 12.5px; line-height: 1.55;">
-          <p><strong>Transport &amp; Patterns:</strong> <code>Space</code> = Start/Stop • <code>T</code> = Hit active hex pad • <strong>A1–A4 / CHAIN</strong> = 4 banks • <strong>LOCK KIT</strong> = keep drum sounds while browsing presets.</p>
-          <p style="margin-top:8px;"><strong>Sequencer Grid:</strong> Click step = Toggle hit (on <code>SY</code>, cycles scale notes) • <strong>ACCENT MODE</strong> or <code>Shift+Click</code> = Accent <em>only</em> that drum (gold border) • <strong>FLAM MODE</strong> or <code>Alt+Click</code> = 26ms double-stroke.</p>
-          <p style="margin-top:8px;"><strong>Rack Drawers:</strong></p>
-          <ul style="margin:4px 0 0 18px;">
-            <li><strong>PADS ▸</strong>: 8 touch-friendly hex pads (top = soft, bottom = hard; works with <code>REC</code>).</li>
-            <li><strong>SOUND ▸</strong>: 11 synth knobs per module (double-click any knob to reset). <code>CR</code> has <strong>Crash / Rev Cym</strong> mode.</li>
-            <li><strong>MIXER ▸</strong>: 8-channel level, Mute, and Solo strip.</li>
-            <li><strong>HACK / CIRCUIT BEND ▸</strong>: Tempo-synced LFOs (<code>LFO SYNC</code>), <code>PAN LFO</code>, <code>FM CLANG</code> + <code>CLANG RATIO</code>, <code>STARVE S&amp;H</code>, <code>HUMANIZE</code>, and targeted <code>BEND</code> + <code>UNDO BEND</code>.</li>
-          </ul>
-          <p style="margin-top:8px;"><strong>Osko Mascot:</strong> Click Osko in the top-left badge for the live <code>sk3&gt;</code> REPL, <strong>VOICES</strong>, <strong>PRINT KIT</strong>, and <strong>DUMP .SK</strong>. <strong>WebMIDI:</strong> Works with VMPK (<code>C4–A4</code> white keys = drums, other keys = <code>SY</code>).</p>
+        <div class="help-body">
+          <div class="help-grid">
+            <span class="help-key">Transport</span><span><code>Space</code> Play/Stop • <code>T</code> Hit pad • <strong>A1–A4 / CHAIN</strong> banks • <strong>LOCK KIT</strong> keeps sounds</span>
+            <span class="help-key">Step Grid</span><span>Click toggles hit (cycles <code>SY</code> scale) • <strong>ACCENT MODE</strong> / <code>Shift+Click</code> = solo accent • <strong>FLAM MODE</strong> / <code>Alt+Click</code> = 26ms flam</span>
+            <span class="help-key">PADS ▸</span><span>8 velocity-sensitive hex pads (top = soft, bottom = hard; works with <code>REC</code>)</span>
+            <span class="help-key">SOUND ▸</span><span>11 synth knobs per module (dbl-click resets) • <code>CR</code> has <strong>Crash / Rev Cym</strong></span>
+            <span class="help-key">MIXER ▸</span><span>8-channel level, Mute, and Solo strip</span>
+            <span class="help-key">HACK / BEND ▸</span><span><code>LFO SYNC</code>, <code>PAN LFO</code>, <code>FM CLANG</code> + <code>RATIO</code>, <code>HUMANIZE</code>, targeted <code>BEND</code> / <code>UNDO</code></span>
+            <span class="help-key">Osko / MIDI</span><span>Click <strong>Osko</strong> for live <code>sk3&gt;</code> REPL &amp; Kit Sheet • VMPK <code>C4–A4</code> = drums, other keys = <code>SY</code></span>
+          </div>
         </div>
       </div>
     </div>
