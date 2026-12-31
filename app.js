@@ -113,16 +113,18 @@ const DEFAULT_MODS = {
   lfoSync: 'free'
 };
 
-// 18 Curated Simmons SDS-V Presets (Grouped, each with A1-A4 banks + optional kit tweaks + SY notes)
+// 18 Curated Simmons SDS-V Presets (Grouped, each with A1-A4 banks + optional kit/mods/crMode/syWave)
 const PRESETS = [
   {
     group: 'Classic New Wave & 80s Pop',
     name: '01: Rio / Duran Hex Drive (128)',
     bpm: 128, swing: 54, steps: 16,
+    mods: { humanize: 12 },
     a1: {
-      acc: 'x...x...x...x...',
+      acc: 'x.......x.......',
+      flam:'................',
       bd:  'x...x...x...x...',
-      sd:  '....x.......x...',
+      sd:  '....A.......A...',
       ht:  '..x...x.........',
       mt:  '..........x..x..',
       lt:  '..............xx',
@@ -131,19 +133,20 @@ const PRESETS = [
       sy:  { 0: 36, 2: 36, 4: 39, 6: 36, 8: 43, 10: 41, 12: 39, 14: 38 }
     },
     a2: {
-      acc: 'x...x...x...x..x',
+      acc: 'x.......x.......',
+      flam:'..............x.',
       bd:  'x..xx...x...x...',
-      sd:  '....x.......x..x',
+      sd:  '....A.......A..x',
       ht:  '..x...x...x.....',
       mt:  '............x...',
-      lt:  '..............xx',
+      lt:  '..............Ax',
       cy:  'x.x.x.x.x.x.x.xx',
       sy:  { 0: 36, 2: 48, 4: 39, 6: 36, 8: 43, 10: 46, 12: 43, 14: 41 }
     },
     a3: {
       acc: 'x...x...x...x...',
       bd:  'x...x..xx...x...',
-      sd:  '....x.......x...',
+      sd:  '....A.......A...',
       ht:  'x.x.......x.....',
       mt:  '....x.x.....x...',
       lt:  '........x.x...xx',
@@ -152,24 +155,26 @@ const PRESETS = [
     },
     a4: {
       acc: 'x.x.x.x.x.x.x.xx',
+      flam:'....x.......x...',
       bd:  'x...x...x.......',
-      sd:  '....x...x.x.x.x.',
+      sd:  '....A...x.x.A.x.',
       ht:  'xx..............',
       mt:  '..xx....xx......',
-      lt:  '....xxxx..xxxxxx',
+      lt:  '....xxxx..xxxxAA',
       cy:  'x...x...x...x...',
+      cr:  '............x...',
       sy:  { 0: 43, 4: 43, 8: 46, 12: 48, 14: 46 }
     }
   },
   {
     group: 'Classic New Wave & 80s Pop',
     name: '02: Sheffield Electro / League (118)',
-    bpm: 118, swing: 50, steps: 16, syActive: true,
-    kit: { bd: { decay: 0.35, bend: 1.45 }, sd: { noiseLvl: -6, decay: 0.28 } },
+    bpm: 118, swing: 50, steps: 16, syActive: true, syWave: 1,
+    kit: { bd: { decay: 0.35, bend: 1.45 }, sd: { noiseLvl: -6, decay: 0.28 }, sy: { res: 3.2 } },
     a1: {
       acc: 'x.......x.......',
       bd:  'x..x..x...x.....',
-      sd:  '....x.......x...',
+      sd:  '....A.......A...',
       ht:  '..x.............',
       mt:  '........x.......',
       lt:  '............x.x.',
@@ -178,31 +183,34 @@ const PRESETS = [
     },
     a2: {
       acc: 'x.......x...x...',
+      flam:'............x...',
       bd:  'x..x..x...x..x..',
-      sd:  '....x.......x...',
+      sd:  '....A.......A...',
       ht:  '..x...x.........',
       mt:  '..........x.....',
-      lt:  '............xxx.',
+      lt:  '............AxA.',
       cy:  'x.x.x.x.x.x.x.xx',
       sy:  { 0: 36, 3: 36, 6: 39, 8: 43, 12: 44, 14: 43 }
     },
     a3: {
       acc: 'x...x...x...x...',
       bd:  'x...x...x...x...',
-      sd:  '....x.......x...',
+      sd:  '....A.......A...',
       ht:  '..x...x...x...x.',
       mt:  '................',
       lt:  'x.......x.......',
       cy:  'x.x.x.x.x.x.x.x.',
+      cr:  'x...............',
       sy:  { 0: 41, 4: 41, 8: 43, 12: 48 }
     },
     a4: {
       acc: 'x.x.x.x.x.x.x.x.',
+      flam:'........x.......',
       bd:  'x..x..x...x.....',
-      sd:  '....x.....x.x.x.',
+      sd:  '....A.....x.A.x.',
       ht:  'x.x.............',
       mt:  '....x.x.........',
-      lt:  '........xxxx....',
+      lt:  '........AxAA....',
       cy:  'x.x.x.x.x.x.x...',
       sy:  { 0: 43, 4: 46, 8: 48, 12: 46, 14: 43 }
     }
@@ -210,77 +218,87 @@ const PRESETS = [
   {
     group: 'Classic New Wave & 80s Pop',
     name: '03: Spandau Gold Tom Cascade (114)',
-    bpm: 114, swing: 54, steps: 16,
+    bpm: 114, swing: 54, steps: 16, crMode: 'rev',
+    mods: { humanize: 16, panLfo: 20, lfoSync: '1/8' },
     kit: { ht: { decay: 0.55, reverb: 38 }, mt: { decay: 0.62, reverb: 38 }, lt: { decay: 0.78, reverb: 40 } },
     a1: {
       acc: 'x...x...x...x...',
+      flam:'............x...',
       bd:  'x.....x.x.......',
-      sd:  '....x.......x...',
-      ht:  '..........xx....',
-      mt:  '............xx..',
-      lt:  '..............xx',
+      sd:  '....A.......A...',
+      ht:  '..........Ax....',
+      mt:  '............Ax..',
+      lt:  '..............Ax',
       cy:  'x.x.x.x.x.x.x.x.',
+      cr:  '..............x.',
       sy:  { 0: 36, 6: 36, 8: 43, 12: 41 }
     },
     a2: {
       acc: 'x...x...x...x...',
+      flam:'..............x.',
       bd:  'x.....x.x..x....',
-      sd:  '....x.......x...',
-      ht:  '..x.......xx....',
-      mt:  '............xx..',
-      lt:  '..............xx',
+      sd:  '....A.......A...',
+      ht:  '..x.......Ax....',
+      mt:  '............Ax..',
+      lt:  '..............AA',
       cy:  'x.x.x.x.x.x.x.x.',
+      cr:  '......x.......x.',
       sy:  { 0: 36, 6: 39, 8: 43, 12: 46 }
     }
   },
   {
     group: 'Classic New Wave & 80s Pop',
     name: '04: Synth-Pop Radio Hook (124)',
-    bpm: 124, swing: 50, steps: 16, syActive: true,
+    bpm: 124, swing: 50, steps: 16, syActive: true, syWave: 1,
+    kit: { sy: { res: 2.8, noiseTone: 2200 } },
     a1: {
       acc: 'x...x...x...x...',
       bd:  'x...x...x...x...',
-      sd:  '....x.......x...',
+      sd:  '....A.......A...',
       ht:  '.......x........',
       mt:  '.........x......',
       lt:  '.............x..',
-      cy:  '..x...x...x...x.',
+      cy:  '..A...x...A...x.',
       sy:  { 0: 36, 2: 48, 4: 36, 6: 48, 8: 39, 10: 51, 12: 41, 14: 53 }
     },
     a2: {
       acc: 'x...x...x...x.x.',
+      flam:'............x...',
       bd:  'x...x...x...x...',
-      sd:  '....x.......x..x',
+      sd:  '....A.......A..x',
       ht:  '......x..x......',
       mt:  '...........x....',
-      lt:  '.............xxx',
-      cy:  'x.x.x.x.x.x.x.x.',
+      lt:  '.............AxA',
+      cy:  'x.A.x.A.x.A.x.A.',
+      cr:  'x...............',
       sy:  { 0: 36, 2: 48, 4: 39, 6: 51, 8: 43, 10: 55, 12: 46, 14: 58 }
     }
   },
   {
     group: 'Italo, Hi-NRG & Electro-Funk',
     name: '05: Italo Laser Toms (126)',
-    bpm: 126, swing: 50, steps: 16, syActive: true,
-    kit: { bd: { bend: 1.85, pitch: 35 }, ht: { bend: 1.25 }, mt: { bend: 1.25 }, lt: { bend: 1.25 } },
+    bpm: 126, swing: 50, steps: 16, syActive: true, syWave: 2,
+    kit: { bd: { bend: 1.85, pitch: 35 }, ht: { bend: 1.25 }, mt: { bend: 1.25 }, lt: { bend: 1.25 }, sy: { res: 4.2, sweep: 2200 } },
     a1: {
       acc: 'x...x...x...x...',
       bd:  'x...x...x...x...',
-      sd:  '....x.......x...',
-      ht:  '..x.......x.....',
+      sd:  '....A.......A...',
+      ht:  '..A.......A.....',
       mt:  '......x.....x...',
-      lt:  '..............xx',
-      cy:  'x.xxx.xxx.xxx.xx',
+      lt:  '..............AA',
+      cy:  'x.xAx.xAx.xAx.xx',
       sy:  { 0: 36, 2: 48, 4: 36, 6: 48, 8: 43, 10: 55, 12: 41, 14: 53 }
     },
     a2: {
       acc: 'x...x...x...x...',
+      flam:'............x...',
       bd:  'x...x...x...x...',
-      sd:  '....x.......x...',
-      ht:  'xx..xx..........',
-      mt:  '......xx..xx....',
-      lt:  '............xxxx',
+      sd:  '....A.......A...',
+      ht:  'Ax..Ax..........',
+      mt:  '......Ax..Ax....',
+      lt:  '............AAAA',
       cy:  'x.x.x.x.x.x.x.x.',
+      cr:  'x...............',
       sy:  { 0: 39, 2: 51, 4: 39, 6: 51, 8: 41, 10: 53, 12: 43, 14: 55 }
     }
   },
@@ -288,24 +306,26 @@ const PRESETS = [
     group: 'Italo, Hi-NRG & Electro-Funk',
     name: '06: Planet Simmons Electro (125)',
     bpm: 125, swing: 54, steps: 16, syActive: true,
+    mods: { humanize: 10 },
     kit: { sd: { noiseTone: 4600, decay: 0.30 }, bd: { decay: 0.55, pitch: 31 } },
     a1: {
       acc: 'x.....x...x.....',
-      bd:  'x..x..x...x.....',
-      sd:  '....x.......x...',
+      bd:  'x..x..A...x.....',
+      sd:  '....A.......A...',
       ht:  '........x.......',
       mt:  '..........x.....',
       lt:  '..............x.',
-      cy:  'xxxxxxxxxxxxxxxx',
+      cy:  'x.A.x.A.x.A.x.A.',
       sy:  { 0: 36, 3: 36, 6: 39, 8: 36, 12: 43, 14: 41 }
     },
     a2: {
       acc: 'x.....x...x...x.',
-      bd:  'x..x..x...x..x..',
-      sd:  '....x.......x..x',
+      flam:'..............x.',
+      bd:  'x..x..A...x..x..',
+      sd:  '....A.......A..x',
       ht:  '..x.....x.......',
       mt:  '..........x.....',
-      lt:  '............x.x.',
+      lt:  '............x.A.',
       cy:  'x.xxx.xxx.xxx.xx',
       sy:  { 0: 36, 3: 48, 6: 39, 10: 41, 12: 43, 14: 46 }
     }
@@ -314,39 +334,54 @@ const PRESETS = [
     group: 'Italo, Hi-NRG & Electro-Funk',
     name: '07: Boogie Hex Slap (112)',
     bpm: 112, swing: 62, steps: 16,
+    mods: { humanize: 18 },
     a1: {
       acc: 'x...x...x...x...',
       bd:  'x..x..x...x.....',
-      sd:  '....x.......x...',
+      sd:  '....A.......A...',
       ht:  '.......x........',
       mt:  '.........x......',
-      lt:  '............x.x.',
+      lt:  '............x.A.',
       cy:  'x.x.x.x.x.x.x.x.',
       sy:  { 0: 36, 2: 39, 4: 41, 7: 43, 8: 36, 11: 46, 14: 43 }
+    },
+    a2: {
+      acc: 'x...x...x...x...',
+      flam:'............x...',
+      bd:  'x..x..x...x..x..',
+      sd:  '....A.......A...',
+      ht:  '..x....x........',
+      mt:  '.........x.x....',
+      lt:  '............A.AA',
+      cy:  'x.A.x.A.x.A.x.A.',
+      cr:  'x...............',
+      sy:  { 0: 36, 2: 39, 4: 41, 7: 43, 8: 48, 11: 46, 14: 43 }
     }
   },
   {
     group: 'Prog, Odd-Time & Rock',
     name: '08: Bruford 7/8 Hex Matrix (134)',
     bpm: 134, swing: 50, steps: 7,
+    mods: { humanize: 22 },
     a1: {
       acc: 'x..x.x..........',
       bd:  'x..x............',
-      sd:  '..x..x..........',
+      sd:  '..A..A..........',
       ht:  '.x..............',
       mt:  '....x...........',
-      lt:  '......x.........',
-      cy:  'xxxxxxx.........',
+      lt:  '......A.........',
+      cy:  'xAxAxAx.........',
       cr:  'x...............',
       sy:  { 0: 36, 2: 43, 4: 41, 6: 39 }
     },
     a2: {
       acc: 'x..x.x..........',
+      flam:'..x.............',
       bd:  'x...x...........',
-      sd:  '..x...x.........',
+      sd:  '..A...A.........',
       ht:  '.x..x...........',
       mt:  '.....x..........',
-      lt:  '......x.........',
+      lt:  '......A.........',
       cy:  'x.x.x.x.........',
       sy:  { 0: 36, 2: 48, 3: 46, 5: 43 }
     }
@@ -355,57 +390,86 @@ const PRESETS = [
     group: 'Prog, Odd-Time & Rock',
     name: '09: Arena 5/4 Simmons Chase (138)',
     bpm: 138, swing: 50, steps: 5,
+    mods: { humanize: 20 },
     a1: {
       acc: 'x..x............',
       bd:  'x..x............',
-      sd:  '..x.x...........',
+      sd:  '..A.x...........',
       ht:  '.x..............',
       mt:  '...x............',
-      lt:  '....x...........',
-      cy:  'xxxxx...........',
+      lt:  '....A...........',
+      cy:  'xAxAx...........',
       sy:  { 0: 36, 2: 43, 4: 46 }
+    },
+    a2: {
+      acc: 'x..x............',
+      flam:'....x...........',
+      bd:  'x..x............',
+      sd:  '..A.............',
+      ht:  '.Ax.............',
+      mt:  '...x............',
+      lt:  '....A...........',
+      cy:  'x.x.x...........',
+      cr:  'x...............',
+      sy:  { 0: 36, 2: 48, 4: 43 }
     }
   },
   {
     group: 'Prog, Odd-Time & Rock',
     name: '10: 12/8 Power Ballad Fill (96)',
     bpm: 96, swing: 50, steps: 12,
+    mods: { humanize: 16 },
     kit: { sd: { decay: 0.34, reverb: 42 }, lt: { decay: 0.85, reverb: 38 } },
     a1: {
       acc: 'x.....x.........',
+      flam:'......x.........',
       bd:  'x..x..x..x......',
-      sd:  '......x.........',
+      sd:  '......A.........',
       ht:  '........x.......',
       mt:  '.........xx.....',
-      lt:  '...........x....',
+      lt:  '...........A....',
       cy:  'x..x..x..x......',
+      cr:  'x...............',
       sy:  { 0: 36, 6: 41, 9: 43 }
+    },
+    a2: {
+      acc: 'x.....x.........',
+      flam:'......x...x.....',
+      bd:  'x..x..x.........',
+      sd:  '......A.........',
+      ht:  '.......AA.......',
+      mt:  '.........AA.....',
+      lt:  '...........A....',
+      cy:  'x.xx.xx.xx.x....',
+      sy:  { 0: 36, 6: 43, 9: 46 }
     }
   },
   {
     group: 'Industrial, EBM & Darkwave',
     name: '11: EBM Body Hammer (130)',
-    bpm: 130, swing: 50, steps: 16, syActive: true,
-    mods: { clang: 120, bitCrush: 15 },
-    kit: { bd: { pitch: 31, bend: 1.5 }, sd: { noiseTone: 2900, decay: 0.22 } },
+    bpm: 130, swing: 50, steps: 16, syActive: true, syWave: 1,
+    mods: { clang: 120, clangRatio: 1.41, bitCrush: 15 },
+    kit: { bd: { pitch: 31, bend: 1.5 }, sd: { noiseTone: 2900, decay: 0.22 }, sy: { res: 4.8, sweep: 2400 } },
     a1: {
       acc: 'x...x...x...x...',
-      bd:  'x...x...x...x...',
-      sd:  '....x.......x...',
+      bd:  'A...x...A...x...',
+      sd:  '....A.......A...',
       ht:  '..x.......x.....',
       mt:  '......x.........',
-      lt:  '............x.x.',
+      lt:  '............x.A.',
       cy:  '..x...x...x...x.',
       sy:  { 0: 36, 2: 36, 4: 37, 6: 36, 8: 36, 10: 39, 12: 37, 14: 36 }
     },
     a2: {
       acc: 'x...x...x...x...',
-      bd:  'x..xx...x..xx...',
-      sd:  '....x.......x..x',
+      flam:'............x...',
+      bd:  'A..xx...A..xx...',
+      sd:  '....A.......A..x',
       ht:  '..x...x.........',
       mt:  '........x.x.....',
-      lt:  '............x.x.',
+      lt:  '............x.A.',
       cy:  'x.x.x.x.x.x.x.x.',
+      cr:  'x...............',
       sy:  { 0: 36, 2: 37, 4: 39, 6: 37, 8: 36, 10: 43, 12: 41, 14: 37 }
     }
   },
@@ -413,105 +477,181 @@ const PRESETS = [
     group: 'Industrial, EBM & Darkwave',
     name: '12: Metallic Factory Stomp (122)',
     bpm: 122, swing: 50, steps: 16,
-    mods: { clang: 260, wobble: 8, filtChop: 1200 },
+    mods: { clang: 260, clangRatio: 2.35, wobble: 8, filtChop: 1200, lfoSync: '1/8' },
     a1: {
       acc: 'x...x...x...x...',
-      bd:  'x.....x.x.......',
-      sd:  '....x.......x...',
+      bd:  'A.....x.A.......',
+      sd:  '....A.......A...',
       ht:  '..x.......x.....',
       mt:  '........x.......',
-      lt:  '............x.x.',
+      lt:  '............x.A.',
       cy:  'x...x...x...x...',
+      cr:  'x...............',
       sy:  { 0: 36, 4: 36, 8: 42, 12: 37 }
+    },
+    a2: {
+      acc: 'x...x...x...x...',
+      flam:'....x.......x...',
+      bd:  'A..x..x.A..x....',
+      sd:  '....A.......A...',
+      ht:  '..x...x.........',
+      mt:  '........x.x.....',
+      lt:  '............AA..',
+      cy:  'x.x.x.x.x.x.x.x.',
+      sy:  { 0: 36, 4: 42, 8: 43, 12: 37 }
     }
   },
   {
     group: 'Industrial, EBM & Darkwave',
     name: '13: Goth Cavern Toms (116)',
-    bpm: 116, swing: 50, steps: 16,
-    mods: { reverbType: 3 },
+    bpm: 116, swing: 50, steps: 16, crMode: 'rev',
+    mods: { reverbType: 3, panLfo: 25, lfoSync: '1/4' },
     kit: { ht: { reverb: 55 }, mt: { reverb: 55 }, lt: { reverb: 60 }, sd: { reverb: 50 } },
     a1: {
       acc: 'x.......x.......',
       bd:  'x..x....x..x....',
-      sd:  '....x.......x...',
+      sd:  '....A.......A...',
       ht:  '.......x........',
       mt:  '..........x.....',
-      lt:  '............xx..',
+      lt:  '............AA..',
       cy:  'x.x.x.x.x.x.x.x.',
+      cr:  '..............x.',
       sy:  { 0: 36, 4: 43, 8: 44, 12: 43 }
+    },
+    a2: {
+      acc: 'x.......x.......',
+      flam:'............x...',
+      bd:  'x..x....x..x..x.',
+      sd:  '....A.......A...',
+      ht:  '..x....x........',
+      mt:  '..........x.....',
+      lt:  '............AA..',
+      cy:  'x.x.x.x.x.x.x.x.',
+      cr:  '......x.......x.',
+      sy:  { 0: 36, 4: 44, 8: 48, 12: 43 }
     }
   },
   {
     group: 'Experimental & Circuit-Bent',
     name: '14: Wobble & Noise Stutter (124)',
-    bpm: 124, swing: 58, steps: 16, syActive: true,
-    mods: { wobble: 12, filtChop: 1800, noiseStutter: 16 },
+    bpm: 124, swing: 58, steps: 16, syActive: true, crMode: 'rev',
+    mods: { wobble: 12, filtChop: 1800, noiseStutter: 16, panLfo: 45, lfoSync: '1/16' },
     a1: {
       acc: 'x...x...x...x...',
       bd:  'x...x...x...x...',
-      sd:  '....x.......x...',
+      sd:  '....A.......A...',
       ht:  '..x...x.........',
       mt:  '..........x.....',
       lt:  '............x.x.',
       cy:  'x.x.x.x.x.x.x.x.',
+      cr:  '..............x.',
       sy:  { 0: 36, 3: 48, 6: 43, 8: 39, 11: 46, 14: 41 }
+    },
+    a2: {
+      acc: 'x...x...x...x...',
+      flam:'........x.......',
+      bd:  'x..x..x.x..x..x.',
+      sd:  '....A.......A...',
+      ht:  '..A...x...A.....',
+      mt:  '..........x.x...',
+      lt:  '..............AA',
+      cy:  'x.xxx.xxx.xxx.xx',
+      sy:  { 0: 36, 3: 51, 6: 43, 8: 41, 11: 48, 14: 43 }
     }
   },
   {
     group: 'Experimental & Circuit-Bent',
     name: '15: Starved Clock Glitch (132)',
     bpm: 132, swing: 50, steps: 16,
-    mods: { sampleHold: 0.35, bitCrush: 42, wobble: 18, clang: 190 },
-    kit: { bd: { bend: 3.5 }, ht: { bend: 2.8 }, lt: { bend: 2.4 } },
+    mods: { sampleHold: 0.35, bitCrush: 42, wobble: 18, clang: 190, clangRatio: 2.75, humanize: 30 },
+    kit: { bd: { bend: 3.5 }, ht: { bend: 2.8 }, lt: { bend: -2.2 } },
     a1: {
       acc: 'x..x..x...x..x..',
       bd:  'x..x..x...x.....',
-      sd:  '....x....x..x...',
+      sd:  '....A....x..A...',
       ht:  '.x......x.....x.',
       mt:  '...x......x.....',
-      lt:  '......x......x..',
+      lt:  '......x......A..',
       cy:  'x.xx.xx.x.xx.xx.',
       sy:  { 0: 36, 2: 50, 5: 37, 8: 48, 10: 39, 13: 55 }
+    },
+    a2: {
+      acc: 'x..x..x...x..x..',
+      flam:'..x......x......',
+      bd:  'x..A..x...x..x..',
+      sd:  '....A....x..A...',
+      ht:  '.Ax.....x.....x.',
+      mt:  '...x..x...x.....',
+      lt:  '......A......Ax.',
+      cy:  'xxxxxxxxxxxxxxxx',
+      cr:  'x...............',
+      sy:  { 0: 36, 2: 55, 5: 39, 8: 50, 10: 37, 13: 48 }
     }
   },
   {
     group: 'Experimental & Circuit-Bent',
     name: '16: 8-Octave Laser Meltdown (140)',
     bpm: 140, swing: 50, steps: 16,
-    mods: { wobble: 28, filtChop: 2800, clang: 340, sampleHold: 0.22 },
-    kit: { bd: { bend: 7.5, decay: 0.55 }, ht: { bend: 6.0 }, mt: { bend: 5.5 }, lt: { bend: 5.0 } },
+    mods: { wobble: 28, filtChop: 2800, clang: 340, clangRatio: 3.25, sampleHold: 0.22, panLfo: 65, lfoSync: '1/16' },
+    kit: { bd: { bend: 7.5, decay: 0.55 }, ht: { bend: -3.5 }, mt: { bend: 5.5 }, lt: { bend: 5.0 } },
     a1: {
       acc: 'x.x.x.x.x.x.x.x.',
       bd:  'x...x...x...x...',
-      sd:  '..x...x...x...x.',
+      sd:  '..A...x...A...x.',
       ht:  'x..x..x..x..x...',
       mt:  '.x..x..x..x..x..',
-      lt:  '..x..x..x..x..xx',
+      lt:  '..x..x..x..x..AA',
       cy:  'x.x.x.x.x.x.x.x.',
+      cr:  'x...............',
       sy:  { 0: 36, 4: 48, 8: 60, 12: 43 }
+    },
+    a2: {
+      acc: 'x.x.x.x.x.x.x.x.',
+      flam:'....x.......x...',
+      bd:  'A...A...A...A...',
+      sd:  '..A...A...A...A.',
+      ht:  'Ax.Ax.Ax.Ax.....',
+      mt:  '.Ax.Ax.Ax.Ax....',
+      lt:  '............AAAA',
+      cy:  'xxxxxxxxxxxxxxxx',
+      sy:  { 0: 48, 4: 60, 8: 43, 12: 36 }
     }
   },
   {
     group: 'Experimental & Circuit-Bent',
     name: '17: Ambient Simmons Dub (92)',
-    bpm: 92, swing: 62, steps: 16,
-    mods: { reverbType: 3, filtChop: 700 },
+    bpm: 92, swing: 62, steps: 16, crMode: 'rev', syWave: 0,
+    mods: { reverbType: 3, filtChop: 900, panLfo: 55, lfoSync: '1/8', humanize: 20 },
     kit: {
       bd: { decay: 0.65, reverb: 30 },
       ht: { decay: 0.72, reverb: 62, chorus: 35 },
       mt: { decay: 0.80, reverb: 62, chorus: 35 },
-      lt: { decay: 0.95, reverb: 65, chorus: 35 }
+      lt: { decay: 0.95, reverb: 65, chorus: 35 },
+      sy: { res: 1.4, decay: 0.55, reverb: 45 }
     },
     a1: {
       acc: 'x.......x.......',
+      flam:'....x...........',
       bd:  'x.........x.....',
-      sd:  '....x.......x...',
+      sd:  '....A.......x...',
       ht:  '..x.............',
       mt:  '........x.......',
-      lt:  '..............x.',
+      lt:  '..............A.',
       cy:  'x...x...x...x...',
+      cr:  '..............x.',
       sy:  { 0: 36, 6: 43, 8: 41, 14: 39 }
+    },
+    a2: {
+      acc: 'x.......x.......',
+      flam:'............x...',
+      bd:  'x.....x...x.....',
+      sd:  '....A.......A...',
+      ht:  '..x.....x.......',
+      mt:  '..........x.....',
+      lt:  '..............AA',
+      cy:  'x.x.x.x.x.x.x.x.',
+      cr:  '......x.......x.',
+      sy:  { 0: 36, 6: 41, 8: 39, 14: 43 }
     }
   },
   {
@@ -526,6 +666,7 @@ const PRESETS = [
       mt:  '................',
       lt:  '................',
       cy:  'x.x.x.x.x.x.x.x.',
+      cr:  '................',
       sy:  {}
     }
   }
@@ -1624,6 +1765,8 @@ function applyPresetData(p) {
     state.mods = { ...DEFAULT_MODS, ...(p.mods || {}) };
     $('reverbTypeSelect').value = String(state.mods.reverbType);
     $('lfoSyncSelect').value = state.mods.lfoSync || 'free';
+    state.crMode = p.crMode || 'crash';
+    state.syWave = p.syWave ?? 2;
     state.mutes.sy = !p.syActive;
     if (state.mutes.sy) state.solos.sy = false;
   }
