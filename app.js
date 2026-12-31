@@ -937,7 +937,7 @@ function buildFullSkScript() {
     `V ${state.masterDb.toFixed(1)}`
   ];
   for (let v = 0; v <= 23; v++) {
-    lines.push(`voice ${v} l0 freq_mod_mode 0 lfo PITCH 0 0 SIN lfo FILT 0 0 SQR lfo AMP 0 0 SQR`);
+    lines.push(`voice ${v} l0 detune 0 freq_mod_mode 0 lfo PITCH 0 0 SIN lfo FILT 0 0 SQR lfo AMP 0 0 SQR lfo PAN 0 0 SIN`);
   }
   for (const mod of MODULES) {
     lines.push(...modConfigLines(mod, state.kit[mod.id], state.mods.kitPitch));
@@ -1750,6 +1750,7 @@ function applyPresetData(p) {
   state.bpm = p.bpm || 122;
   state.swing = p.swing || 50;
   state.steps = p.steps || 16;
+  if (currentStep >= state.steps) currentStep = 0;
   $('tempoSlider').value = state.bpm;
   $('tempoVal').textContent = String(state.bpm);
   $('stepsSelect').value = String(state.steps);
@@ -1767,8 +1768,11 @@ function applyPresetData(p) {
     $('lfoSyncSelect').value = state.mods.lfoSync || 'free';
     state.crMode = p.crMode || 'crash';
     state.syWave = p.syWave ?? 2;
+    for (const m of MODULES) {
+      state.mutes[m.id] = false;
+      state.solos[m.id] = false;
+    }
     state.mutes.sy = !p.syActive;
-    if (state.mutes.sy) state.solos.sy = false;
   }
 
   state.banks[0] = decodeBank(p.a1);
