@@ -1440,7 +1440,10 @@ function handleCellClick(mod, mIdx, step, ev) {
     const cur = bank.tracks[mod.id][step];
     bank.tracks[mod.id][step] = cur === 2 ? 1 : 2;
     if (mod.id === 'sy' && bank.syNotes[step] === null) bank.syNotes[step] = state.kit.sy.pitch;
+    if (state.flamMode && bank.tracks[mod.id][step]) bank.flam[step] = true;
   } else if (ev.altKey) {
+    bank.flam[step] = !bank.flam[step];
+  } else if (state.flamMode && mod.id !== 'sy' && bank.tracks[mod.id][step]) {
     bank.flam[step] = !bank.flam[step];
   } else if (mod.id === 'sy') {
     const scale = SCALES[state.syScale] || SCALES.minor;

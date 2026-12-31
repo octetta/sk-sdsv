@@ -767,6 +767,16 @@ html, body {
   color: #fff;
   border-color: #16181c;
 }
+#accentModeBtn.active {
+  background: #0284c7;
+  border-color: #7dd3fc;
+  color: #f0f9ff;
+}
+#flamModeBtn.active {
+  background: #d97706;
+  border-color: #fde047;
+  color: #fff;
+}
 .hint-lbl {
   font-size: 10.5px;
   color: #4f4c45;
