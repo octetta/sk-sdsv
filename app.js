@@ -1641,10 +1641,32 @@ function tryLoadFromHash() {
 }
 
 // WEBMIDI SETUP
+const VMPK_DRUM_MAP = {
+  36: 'bd', 60: 'bd',
+  38: 'sd', 62: 'sd',
+  50: 'ht', 64: 'ht',
+  47: 'mt', 65: 'mt',
+  43: 'lt', 67: 'lt',
+  42: 'cy', 46: 'cy', 69: 'cy'
+};
+
 function initWebMidi() {
   if (!navigator.requestMIDIAccess) return;
   navigator.requestMIDIAccess().then((access) => {
     const sel = $('midiOutSelect');
+    const bindInputs = () => {
+      for (const inp of access.inputs.values()) {
+        inp.onmidimessage = async (msg) => {
+          const [status, note, vel] = msg.data;
+          if ((status & 0xf0) === 0x90 && vel > 0) {
+            await ensureEngine();
+            const mappedId = VMPK_DRUM_MAP[note];
+            const mod = mappedId ? MODULES.find(m => m.id === mappedId) : MODULES[6]; // SY melodic fallback
+            triggerModule(mod, vel / 127, mod.id === 'sy' ? note : null, 0);
+          }
+        };
+      }
+    };
     const refreshOutputs = () => {
       sel.innerHTML = '<option value="">Off</option>';
       for (const out of access.outputs.values()) {
@@ -1655,22 +1677,16 @@ function initWebMidi() {
       }
       if (state.midiOutId) sel.value = state.midiOutId;
     };
+    bindInputs();
     refreshOutputs();
-    access.onstatechange = refreshOutputs;
+    access.onstatechange = () => {
+      bindInputs();
+      refreshOutputs();
+    };
     sel.onchange = () => {
       state.midiOutId = sel.value;
       state.midiOutPort = sel.value ? access.outputs.get(sel.value) : null;
     };
-    for (const inp of access.inputs.values()) {
-      inp.onmidimessage = async (msg) => {
-        const [status, note, vel] = msg.data;
-        if ((status & 0xf0) === 0x90 && vel > 0) {
-          await ensureEngine();
-          const mod = MODULES.find(m => m.midiNoteOut === note) || MODULES[0];
-          triggerModule(mod, vel / 127, mod.id === 'sy' ? note : null, 0);
-        }
-      };
-    }
   }).catch(() => {});
 }
 
