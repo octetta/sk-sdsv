@@ -688,8 +688,12 @@ html, body {
   background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
   border-color: #7f1d1d;
 }
-.step-cell.on.accented {
+.step-cell.on.accented,
+.step-cell.on.inst-acc {
   box-shadow: inset 0 0 0 2px #fde047;
+}
+.step-cell.on.inst-acc {
+  background: linear-gradient(180deg, #ef4444 0%, #b45309 100%);
 }
 .step-cell.on.flammed::after {
   content: "F";

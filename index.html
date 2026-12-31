@@ -168,6 +168,7 @@
       <div class="step-keys-meta">
         <span class="editing-lbl" id="editingLabel">EDITING: BD (BASS DRUM)</span>
         <div class="step-mode-btns">
+          <button type="button" class="btn btn-mode" id="accentModeBtn">ACCENT MODE</button>
           <button type="button" class="btn btn-mode" id="flamModeBtn">FLAM MODE</button>
           <select id="syScaleSelect" class="sy-scale-select" style="display:none;" title="SY Synth Note Scale">
             <option value="minor">Minor</option>
@@ -177,7 +178,7 @@
             <option value="chromatic">Chromatic</option>
           </select>
         </div>
-        <span class="hint-lbl">Space = Play • Shift+Click = Accent • Alt+Click = Flam</span>
+        <span class="hint-lbl">Space = Play • Shift+Click = Inst Accent • Alt+Click = Flam</span>
       </div>
       <div class="step-keys-row" id="stepKeysRow"></div>
     </section>
@@ -197,6 +198,16 @@
       <div class="hack-drawer" id="hackDrawer" hidden>
         <div class="hack-knobs-row" id="hackKnobsRow"></div>
         <div class="hack-actions-row">
+          <label class="hack-select-pill">
+            <span>LFO SYNC</span>
+            <select id="lfoSyncSelect" title="Sync Filter/Amp/Pan LFOs to Tempo">
+              <option value="free" selected>Free Hz</option>
+              <option value="1/4">1/4</option>
+              <option value="1/8">1/8</option>
+              <option value="1/16">1/16</option>
+              <option value="1/8T">1/8T</option>
+            </select>
+          </label>
           <label class="hack-select-pill">
             <span>REVERB</span>
             <select id="reverbTypeSelect">

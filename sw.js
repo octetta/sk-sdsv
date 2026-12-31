@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sk-sdsv-v0.9.0-r3';
+const CACHE_NAME = 'sk-sdsv-v0.9.1';
 const ASSETS = [
   './',
   './index.html',
