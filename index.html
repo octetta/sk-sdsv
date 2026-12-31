@@ -107,9 +107,19 @@
       <div class="module-bar">
         <div class="module-tabs" id="moduleTabs"></div>
         <div class="module-bar-right">
+          <button type="button" class="btn btn-drawer" id="padsToggleBtn" aria-expanded="false" title="7-Pad Hex Drum Performance Mode">PADS ▸</button>
           <button type="button" class="btn btn-drawer" id="soundToggleBtn" aria-expanded="true">SOUND ▾</button>
           <button type="button" class="btn btn-drawer" id="mixerToggleBtn" aria-expanded="false">MIXER ▸</button>
         </div>
+      </div>
+
+      <!-- TOUCH-FRIENDLY 7-PAD HEX PERFORMANCE DRAWER -->
+      <div class="pads-drawer" id="padsDrawer" hidden>
+        <div class="pads-drawer-meta">
+          <span>HEX PERFORMANCE PADS — Tap anywhere on a pad (top = soft, bottom = hard)</span>
+          <span>Live REC quantizes hits to the playhead</span>
+        </div>
+        <div class="hex-pads-grid" id="hexPadsGrid"></div>
       </div>
 
       <!-- ALIGNED 7-MODULE MIXER DRAWER -->

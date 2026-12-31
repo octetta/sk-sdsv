@@ -324,6 +324,81 @@ html, body {
   padding: 8px 10px;
   margin-bottom: 8px;
 }
+
+/* HEX PERFORMANCE PADS DRAWER */
+.pads-drawer {
+  background: #171a20;
+  color: var(--ink-light);
+  border: 1px solid #3c424f;
+  border-top: 3px solid var(--simmons-red);
+  border-radius: 5px;
+  padding: 10px 12px 12px;
+  margin-bottom: 8px;
+}
+.pads-drawer-meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--ink-dim);
+  margin-bottom: 10px;
+}
+.hex-pads-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(84px, 1fr));
+  gap: 10px;
+}
+@media (max-width: 720px) {
+  .hex-pads-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+}
+.perf-hex-pad {
+  aspect-ratio: 1.08 / 1;
+  width: 100%;
+  border: none;
+  background: #0d0f13;
+  clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0% 50%);
+  padding: 4px;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  transition: transform 0.06s;
+}
+.perf-hex-inner {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(155deg, #2b313c 0%, #1a1e25 100%);
+  clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0% 50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: #fff;
+}
+.perf-hex-pad.mod-sy .perf-hex-inner {
+  background: linear-gradient(155deg, #4b2b18 0%, #26160d 100%);
+}
+.perf-hex-pad.hit {
+  transform: scale(0.93);
+}
+.perf-hex-pad.hit .perf-hex-inner {
+  background: linear-gradient(145deg, #ef4444 0%, #b91c1c 100%);
+}
+.perf-hex-code {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+.perf-hex-name {
+  font-size: 9px;
+  font-weight: 700;
+  color: #cbd5e1;
+  letter-spacing: 0.04em;
+}
 .mixer-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(76px, 1fr));

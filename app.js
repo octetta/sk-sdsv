@@ -1054,6 +1054,57 @@ function renderModuleTabs() {
   });
 }
 
+function renderHexPads() {
+  const grid = $('hexPadsGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  MODULES.forEach((mod, idx) => {
+    const pad = document.createElement('button');
+    pad.type = 'button';
+    pad.className = `perf-hex-pad mod-${mod.id}`;
+
+    const inner = document.createElement('span');
+    inner.className = 'perf-hex-inner';
+
+    const code = document.createElement('span');
+    code.className = 'perf-hex-code';
+    code.textContent = mod.code;
+
+    const name = document.createElement('span');
+    name.className = 'perf-hex-name';
+    name.textContent = mod.id === 'sy' ? midiToName(state.kit.sy.pitch) : mod.name.split(' ')[0];
+
+    inner.append(code, name);
+    pad.appendChild(inner);
+
+    pad.addEventListener('pointerdown', async (e) => {
+      e.preventDefault();
+      await ensureEngine();
+      const rect = pad.getBoundingClientRect();
+      const relY = Math.max(0, Math.min(1, (e.clientY - rect.top) / (rect.height || 1)));
+      const vel = +(0.52 + relY * 0.63).toFixed(2);
+
+      pad.classList.add('hit');
+      setTimeout(() => pad.classList.remove('hit'), 95);
+      triggerModule(mod, vel, mod.id === 'sy' ? state.kit.sy.pitch : null, 0);
+
+      if (state.recording && state.playing && state.playStep >= 0) {
+        const bank = state.banks[state.activeBank];
+        bank.tracks[mod.id][state.playStep] = true;
+        if (vel > 0.98) bank.acc[state.playStep] = true;
+        if (mod.id === 'sy' && bank.syNotes[state.playStep] === null) {
+          bank.syNotes[state.playStep] = state.kit.sy.pitch;
+        }
+        renderGrid();
+        renderStepKeys();
+      }
+      if (state.selectedMod !== idx) selectModule(idx, false);
+    });
+
+    grid.appendChild(pad);
+  });
+}
+
 function renderMixer() {
   const grid = $('mixerGrid');
   grid.innerHTML = '';
@@ -1753,6 +1804,12 @@ function bindEvents() {
   };
 
   // Drawers
+  $('padsToggleBtn').onclick = () => {
+    const open = $('padsDrawer').hidden;
+    $('padsDrawer').hidden = !open;
+    $('padsToggleBtn').setAttribute('aria-expanded', String(open));
+    $('padsToggleBtn').textContent = open ? 'PADS ▾' : 'PADS ▸';
+  };
   $('soundToggleBtn').onclick = () => {
     const open = $('soundDrawer').hidden;
     $('soundDrawer').hidden = !open;
@@ -1923,6 +1980,7 @@ function bindEvents() {
   }
   renderModuleTabs();
   renderVoiceHeader();
+  renderHexPads();
   initWebMidi();
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
