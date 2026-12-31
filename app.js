@@ -1018,7 +1018,7 @@ function triggerModule(mod, velocity = 0.82, midiNoteOverride = null, delaySec =
   if (!workletReady) return;
   const v = mod.vTone;
   const prefix = delaySec > 0 ? `~${delaySec.toFixed(4)} ` : '';
-  const hum = (state.mods.humanize || 0) / 100;
+  const hum = mod.id === 'sy' ? 0 : (state.mods.humanize || 0) / 100;
   const vel = hum > 0 ? Math.max(0.3, Math.min(1.28, velocity * (1 + (Math.random() - 0.5) * 0.44 * hum))) : velocity;
   const detuneStr = hum > 0 ? ` detune ${Math.round((Math.random() - 0.5) * 70 * hum)}` : '';
   if (midiNoteOverride !== null && mod.id === 'sy') {
