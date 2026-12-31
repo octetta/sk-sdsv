@@ -2119,11 +2119,21 @@ function bindEvents() {
   };
 
   // Drawers
+  let padOnly = false;
+  const setPadOnly = (on) => {
+    padOnly = on;
+    $('padOnlyBtn').classList.toggle('active', padOnly);
+    document.querySelector('.sequencer-deck').hidden = padOnly;
+    document.querySelector('.step-keys-deck').hidden = padOnly;
+  };
+  $('padOnlyBtn').onclick = () => setPadOnly(!padOnly);
+
   $('padsToggleBtn').onclick = () => {
     const open = $('padsDrawer').hidden;
     $('padsDrawer').hidden = !open;
     $('padsToggleBtn').setAttribute('aria-expanded', String(open));
     $('padsToggleBtn').textContent = open ? 'PADS ▾' : 'PADS ▸';
+    if (!open && padOnly) setPadOnly(false);
   };
   $('soundToggleBtn').onclick = () => {
     const open = $('soundDrawer').hidden;
