@@ -16,10 +16,14 @@
   - **PITCH**, **BEND** (bipolar `-4` to `+8` octaves), **DECAY**, **TONE LVL**, **NOISE LVL**, **NOISE HZ**, **SWEEP**, **CLICK LVL**, **PAN**, **CHORUS**, **REVERB**.
   - **CR MODE** (on `CR`): `Crash` (long 6-bit EPROM crash) or `Rev Cym` (metallic FM reverse-cymbal swell).
 
-## 3. Sequencer & Step Modes
-- **Click** a grid cell or step key to toggle a hit (on `SY`, cycles through the selected scale).
-- **ACCENT MODE** (or `Shift+Click`): Toggles per-instrument accent (`On ↔ Accent`, gold border) on individual steps.
-- **FLAM MODE** (or `Alt+Click`): Adds a 26ms flam hit on that step.
+## 3. Sequencer, Accents & Flams
+- **Normal Click** (grid cell or bottom step key): Toggles a hit on/off for that module (on `SY`, cycles through the selected musical scale).
+- **Global `ACCENT` Row vs. `ACCENT MODE` (`Shift+Click`):**
+  - Clicking the top **`ACCENT`** row boosts **all** drums that land on that step by the `ACC` slider amount.
+  - Turning on **`ACCENT MODE`** (or holding **`Shift+Click`**) lets you accent **just one instrument** on a step (shown in gold/amber) without boosting the rest of the kit—ideal on touchscreens where there is no `Shift` key.
+- **`FLAM` Row vs. `FLAM MODE` (`Alt+Click`):**
+  - A **flam** triggers a second 62%-velocity hit `26 ms` later for a classic double-stroke snap.
+  - Click the **`FLAM`** row (or **`Alt+Click`**) to toggle flam on any step, or turn on **`FLAM MODE`** so newly tapped steps automatically enable flam.
 
 ## 4. Hack / Circuit Bend Drawer
 - **LFO WOBBLE**, **FILT CHOP**, **STUTTER**, **PAN LFO** + **LFO SYNC** (`Free Hz`, `1/4`, `1/8`, `1/16`, `1/8T`).
