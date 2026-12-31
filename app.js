@@ -751,7 +751,7 @@ function buildFullSkScript() {
     `V ${state.masterDb.toFixed(1)}`
   ];
   for (let v = 0; v <= 20; v++) {
-    lines.push(`voice ${v} l0 freq_mod_mode 0`);
+    lines.push(`voice ${v} l0 freq_mod_mode 0 lfo PITCH 0 0 SIN lfo FILT 0 0 SQR lfo AMP 0 0 SQR`);
   }
   for (const mod of MODULES) {
     lines.push(...modConfigLines(mod, state.kit[mod.id], state.mods.kitPitch));
@@ -1964,6 +1964,8 @@ function bindEvents() {
   $('factoryResetBtn').onclick = () => {
     state.kit = defaultKit();
     state.mods = { ...DEFAULT_MODS };
+    state.cyMode = 'hat';
+    $('reverbTypeSelect').value = String(state.mods.reverbType);
     if (workletReady) sendSkode(buildFullSkScript());
     renderSoundKnobs();
     renderMixer();
