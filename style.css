@@ -713,6 +713,9 @@ html, body {
 .step-cell.sy-on.accented.inst-acc {
   box-shadow: inset 0 0 0 2px #f8fafc;
 }
+.step-key.accented {
+  box-shadow: inset 0 0 0 2px #1e293b;
+}
 .step-key.inst-acc {
   border-color: #0284c7;
   box-shadow: inset 0 0 0 1.5px #38bdf8;
@@ -739,6 +742,7 @@ html, body {
 .step-cell.acc-on {
   background: #b91c1c;
   border-color: #7f1d1d;
+  box-shadow: inset 0 0 0 2px #f8fafc;
 }
 .step-cell.flam-on {
   background: #d97706;

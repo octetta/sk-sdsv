@@ -1611,6 +1611,7 @@ function renderStepKeys() {
     const st = bank.tracks[mod.id][s];
     if (st) {
       key.classList.add('on');
+      if (bank.acc[s]) key.classList.add('accented');
       if (st === 2) key.classList.add('inst-acc');
       if (mod.id !== 'sy' && bank.flam[s]) key.classList.add('flammed');
     }
