@@ -2295,13 +2295,42 @@ function bindEvents() {
   };
 
   // Keyboard shortcuts
-  window.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  window.addEventListener('keydown', async (e) => {
+    if (e.key === 'Escape') {
+      $('helpModal').hidden = true;
+      $('replModal').hidden = true;
+      return;
+    }
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.code === 'Space') {
       e.preventDefault();
       togglePlay();
     } else if (e.key === 't' || e.key === 'T') {
       $('triggerPadBtn').click();
+    } else if (e.key >= '1' && e.key <= '8') {
+      const idx = Number(e.key) - 1;
+      const mod = MODULES[idx];
+      if (mod) {
+        await ensureEngine();
+        selectModule(idx, false);
+        triggerModule(mod, 0.92, mod.id === 'sy' ? state.kit.sy.pitch : null, 0);
+        if (state.recording && state.playing && state.playStep >= 0) {
+          state.banks[state.activeBank].tracks[mod.id][state.playStep] = 1;
+          renderGrid();
+          renderStepKeys();
+        }
+      }
+    } else if (e.key === 'm' || e.key === 'M') {
+      toggleMute(MODULES[state.selectedMod].id);
+    } else if (e.key === 's' || e.key === 'S') {
+      toggleSolo(MODULES[state.selectedMod].id);
+    } else if (e.key === 'a' || e.key === 'A') {
+      $('accentModeBtn').click();
+    } else if (e.key === 'f' || e.key === 'F') {
+      $('flamModeBtn').click();
+    } else if (e.key === '?') {
+      $('helpModal').hidden = !$('helpModal').hidden;
     }
   });
 }

@@ -759,6 +759,7 @@ html, body {
   color: var(--ink-dark);
   padding: 7px 10px 9px;
   border-bottom: 2px solid var(--simmons-red);
+  overflow-x: auto;
 }
 .step-keys-meta {
   display: grid;

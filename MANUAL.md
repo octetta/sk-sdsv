@@ -3,7 +3,8 @@
 ## Quick Use Card
 | Action | How |
 | :--- | :--- |
-| **Play / Stop / Hit Pad** | `Space` / `T` (or tap hex pad; `PADS ▸` for 8-pad touch mode) |
+| **Play / Stop / Hit Pad** | `Space` / `T` or `1–8` (tap hex pad; `PADS ▸` for 8-pad touch mode) |
+| **Mute / Solo / Modes** | `M` Mute • `S` Solo • `A` Accent Mode • `F` Flam Mode • `?` / `Esc` Help |
 | **Per-Instrument Accent** | **ACCENT MODE** or `Shift+Click` on any step (gold border) |
 | **Flam (26ms Double-Hit)** | **FLAM MODE**, `Alt+Click`, or the **FLAM** row |
 | **Keep Sounds Across Presets** | Toggle **LOCK KIT** before switching **PATTERN** |
