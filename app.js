@@ -2063,8 +2063,22 @@ function bindEvents() {
     appendRepl('v20: CLANG_MOD (silent FM modulator)');
   };
   $('replPrintKitBtn').onclick = () => {
-    appendRepl('--- CURRENT KIT PARAMETERS ---');
-    appendRepl(JSON.stringify(state.kit, null, 2));
+    appendRepl(`--- SK-SDSV v${SK_SDSV_VERSION} KIT SHEET (${state.bpm} BPM, ${state.steps} steps) ---`);
+    MODULES.forEach(m => {
+      const k = state.kit[m.id];
+      const modeNote = m.id === 'cr' ? ` mode=${state.crMode}` : '';
+      const muteNote = state.mutes[m.id] ? ' [MUTE]' : state.solos[m.id] ? ' [SOLO]' : '';
+      appendRepl(
+        `${m.code.padEnd(2)} ${m.name.padEnd(15)} pitch=${midiToName(k.pitch)}(${k.pitch}) bend=${k.bend >= 0 ? '+' : ''}${k.bend.toFixed(2)}o ` +
+        `dec=${k.decay.toFixed(2)}s tone=${k.toneLvl.toFixed(1)}dB noise=${k.noiseLvl.toFixed(1)}dB@${Math.round(k.noiseTone)}Hz ` +
+        `sweep=${Math.round(k.sweep)} click=${k.clickLvl.toFixed(1)}dB pan=${k.pan.toFixed(2)} cho=${k.chorus}% rev=${k.reverb}%${modeNote}${muteNote}`
+      );
+    });
+    const m = state.mods;
+    appendRepl(
+      `MODS: wobble=${m.wobble} filtChop=${m.filtChop} stutter=${m.noiseStutter}dB panLfo=${m.panLfo}% ` +
+      `sync=${m.lfoSync} clang=${m.clang}@${m.clangRatio}x S&H=${m.sampleHold} crush=${m.bitCrush}% hum=${m.humanize}% pitch=${m.kitPitch}st`
+    );
   };
   $('replDumpSkBtn').onclick = () => {
     appendRepl('--- SKODE (.SK) DUMP ---');
