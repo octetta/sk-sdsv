@@ -908,8 +908,8 @@ async function togglePlay() {
   }
 }
 
-// KNOB FACTORY (with 55ms delta-only throttled updates + dblclick reset)
-function createKnob({ label, min, max, step = 1, value, defaultVal, format, onInput }) {
+// KNOB FACTORY (with 55ms delta-only throttled updates, optional release-only, + dblclick reset)
+function createKnob({ label, min, max, step = 1, value, defaultVal, format, onReleaseOnly = false, onInput }) {
   const wrap = document.createElement('div');
   wrap.className = 'knob-wrap';
 
@@ -937,6 +937,7 @@ function createKnob({ label, min, max, step = 1, value, defaultVal, format, onIn
 
   function emit(v, flush = false) {
     setVisual(v);
+    if (onReleaseOnly && !flush) return;
     const now = performance.now();
     if (flush || now - lastEmit >= 55) {
       lastEmit = now;
@@ -1104,12 +1105,12 @@ function renderSoundKnobs() {
 
   const defs = [
     { key: 'pitch', label: 'PITCH', min: 18, max: 88, step: 1, fmt: v => midiToName(v) },
-    { key: 'bend', label: 'BEND', min: 0, max: 8, step: 0.05, fmt: v => `${v.toFixed(2)}o` },
-    { key: 'decay', label: 'DECAY', min: 0.04, max: 1.4, step: 0.01, fmt: v => `${v.toFixed(2)}s` },
+    { key: 'bend', label: 'BEND', min: 0, max: 8, step: 0.05, releaseOnly: true, fmt: v => `${v.toFixed(2)}o` },
+    { key: 'decay', label: 'DECAY', min: 0.04, max: 1.4, step: 0.01, releaseOnly: true, fmt: v => `${v.toFixed(2)}s` },
     { key: 'toneLvl', label: 'TONE LVL', min: -36, max: 6, step: 0.5, fmt: v => `${v.toFixed(1)}dB` },
     { key: 'noiseLvl', label: 'NOISE LVL', min: -36, max: 6, step: 0.5, fmt: v => `${v.toFixed(1)}dB` },
     { key: 'noiseTone', label: 'NOISE HZ', min: 180, max: 11000, step: 20, fmt: v => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}` },
-    { key: 'sweep', label: 'SWEEP', min: 0, max: 5000, step: 25, fmt: v => `${Math.round(v)}` },
+    { key: 'sweep', label: 'SWEEP', min: 0, max: 5000, step: 25, releaseOnly: true, fmt: v => `${Math.round(v)}` },
     { key: 'clickLvl', label: 'CLICK LVL', min: -36, max: 0, step: 0.5, fmt: v => `${v.toFixed(1)}dB` },
     { key: 'pan', label: 'PAN', min: -1, max: 1, step: 0.05, fmt: v => Math.abs(v) < 0.04 ? 'C' : (v < 0 ? `L${Math.round(-v * 100)}` : `R${Math.round(v * 100)}`) },
     { key: 'chorus', label: 'CHORUS', min: 0, max: 100, step: 1, fmt: v => `${Math.round(v)}%` },
@@ -1124,6 +1125,7 @@ function renderSoundKnobs() {
       value: p[def.key],
       defaultVal: d[def.key],
       format: def.fmt,
+      onReleaseOnly: !!def.releaseOnly,
       onInput: (v) => syncModuleParam(mod, def.key, v)
     }));
   }
