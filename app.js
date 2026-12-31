@@ -57,13 +57,13 @@ const MODULES = [
     toneWave: 4, noiseRes: 1.0, clickFreq: 1800, clickRes: 1.0, noiseRatio: 0.46
   },
   {
-    id: 'cy', code: 'CY', name: 'CYM / HAT', desc: 'Metallic FM + High-Pass Noise Cymbal/Hat',
+    id: 'cy', code: 'CY', name: 'CYM / HAT', desc: 'EPROM 6-Bit High-Pass Cymbal & Metallic Hat',
     vTone: 15, vNoise: 16, vClick: 17, midiNoteOut: 42,
     defaults: {
-      pitch: 74, bend: 0.15, decay: 0.16, toneLvl: -18, noiseLvl: -10,
-      noiseTone: 7400, sweep: 2200, clickLvl: -18, pan: -0.2, chorus: 12, reverb: 20
+      pitch: 68, bend: 0.05, decay: 0.13, toneLvl: -8, noiseLvl: -16,
+      noiseTone: 7800, sweep: 1600, clickLvl: -16, pan: -0.2, chorus: 8, reverb: 16
     },
-    toneWave: 2, noiseRes: 1.6, clickFreq: 9200, clickRes: 1.2, noiseRatio: 1.0
+    toneWave: 6, noiseRes: 1.8, clickFreq: 9800, clickRes: 1.2, noiseRatio: 0.75
   },
   {
     id: 'sy', code: 'SY', name: 'SYNTH / EFEX', desc: 'Melodic SDS-V Bassline & Efex Module (v18)',
@@ -650,7 +650,25 @@ function modConfigLines(mod, params, kitPitch = 0) {
     return lines;
   }
 
-  // Tone voice
+  if (mod.id === 'cy') {
+    lines.push(
+      `voice ${mod.vTone} wave 6 amp ${params.toneLvl.toFixed(1)} ` +
+      `filter_mode 2,1 filter_freq ${Math.round(params.noiseTone)} filter_res ${mod.noiseRes} filter_env_depth ${Math.round(params.sweep)} ` +
+      `env 0 0.001 ${dec.toFixed(3)} 0 0.018 env 1 0.001 ${fDec.toFixed(3)} 0 0.015 ` +
+      `pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)} bc6 ` +
+      `voice_link_gate ${mod.vNoise},${mod.vClick} voice_link_sync ${mod.vNoise},${mod.vClick}`,
+      `voice ${mod.vTone} vt "${mod.code}_CYM"`,
+      `voice ${mod.vNoise} wave 1 midi_note ${pitch} amp ${(params.noiseLvl - 6).toFixed(1)} ` +
+      `filter_mode 2,1 filter_freq 6200 filter_res 2.0 ` +
+      `env 0 0.001 ${nDec.toFixed(3)} 0 0.015 pan ${params.pan.toFixed(2)} bc6`,
+      `voice ${mod.vNoise} vt "${mod.code}_METAL"`,
+      `voice ${mod.vClick} wave 6 amp ${params.clickLvl.toFixed(1)} ` +
+      `filter_mode 1,1 filter_freq ${mod.clickFreq} filter_res ${mod.clickRes} env 0 0.0005 0.006 0 0.002 ` +
+      `pan ${params.pan.toFixed(2)}`,
+      `voice ${mod.vClick} vt "${mod.code}_CLICK"`
+    );
+    return lines;
+  }
   lines.push(
     `voice ${mod.vTone} wave ${mod.toneWave} midi_note ${pitch} amp ${params.toneLvl.toFixed(1)} ` +
     `env 0 0.001 ${dec.toFixed(3)} 0 0.02 env 2 0.001 ${pDec.toFixed(3)} 0 0.02 pitch_env_depth ${params.bend.toFixed(2)} ` +
@@ -704,7 +722,8 @@ function buildModsLines() {
   const sh = (m.sampleHold).toFixed(3);
   const bcBits = m.bitCrush > 0 ? Math.max(1, Math.round(14 - m.bitCrush / 8)) : 0;
   for (const v of ALL_DRUM_VOICES) {
-    lines.push(`voice ${v} sample_hold ${sh} bc${bcBits}`);
+    const vBc = (v >= 15 && v <= 16 && bcBits === 0) ? 6 : bcBits;
+    lines.push(`voice ${v} sample_hold ${sh} bc${vBc}`);
   }
   return lines;
 }
@@ -823,7 +842,7 @@ function stepDurationSec(stepIdx) {
   return stepIdx % 2 === 0 ? base * (1 + sw * 2) : base * (1 - sw * 2);
 }
 
-function scheduleStep(stepIdx) {
+function scheduleStep(stepIdx, delaySec = 0) {
   const bank = state.banks[state.activeBank];
   const isAcc = bank.acc[stepIdx];
   const isFlam = bank.flam[stepIdx];
@@ -833,19 +852,20 @@ function scheduleStep(stepIdx) {
     if (!bank.tracks[mod.id][stepIdx]) continue;
     if (!isModuleAudible(mod.id)) continue;
     const noteOverride = mod.id === 'sy' ? bank.syNotes[stepIdx] : null;
-    triggerModule(mod, vel, noteOverride, 0);
+    triggerModule(mod, vel, noteOverride, delaySec);
     if (isFlam && mod.id !== 'sy') {
-      triggerModule(mod, vel * 0.62, noteOverride, 0.026);
+      triggerModule(mod, vel * 0.62, noteOverride, delaySec + 0.026);
     }
   }
 }
 
 function schedulerTick() {
   if (!state.playing || !audioCtx) return;
-  while (nextStepTime < audioCtx.currentTime + 0.08) {
+  while (nextStepTime < audioCtx.currentTime + 0.085) {
     const step = currentStep;
-    scheduleStep(step);
-    const visualDelayMs = Math.max(0, (nextStepTime - audioCtx.currentTime) * 1000);
+    const delaySec = Math.max(0, nextStepTime - audioCtx.currentTime);
+    scheduleStep(step, delaySec);
+    const visualDelayMs = delaySec * 1000;
     setTimeout(() => {
       if (!state.playing) return;
       state.playStep = step;
