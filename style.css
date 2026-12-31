@@ -577,9 +577,14 @@ html, body {
   flex-wrap: wrap;
 }
 .btn-ms, .btn-pat-op {
-  background: #e5e2da;
+  background: #e6eaf0;
   color: var(--ink-dark);
-  border-color: #969188;
+  border-color: #949ca9;
+}
+.btn-ms:hover, .btn-pat-op:hover {
+  background: #f8fafc;
+  color: #0f172a;
+  border-color: #64748b;
 }
 .btn-ms.m-on {
   background: #b91c1c;
@@ -898,10 +903,10 @@ html, body {
 }
 .step-key {
   height: 44px;
-  border: 1px solid #8c877d;
-  border-bottom: 3px solid #6e6a61;
+  border: 1px solid #8e96a3;
+  border-bottom: 3px solid #6b7280;
   border-radius: 4px;
-  background: #f0eee9;
+  background: #eef2f6;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -914,9 +919,9 @@ html, body {
   color: var(--ink-dark);
 }
 .step-key.group-1 { background: #eef1f5; }
-.step-key.group-2 { background: #e6d9dc; }
-.step-key.group-3 { background: #ebe3d0; }
-.step-key.group-4 { background: #e2e6ed; }
+.step-key.group-2 { background: #e3dfe6; }
+.step-key.group-3 { background: #e7ebf1; }
+.step-key.group-4 { background: #dfe4ec; }
 .step-key-led {
   width: 9px;
   height: 9px;
