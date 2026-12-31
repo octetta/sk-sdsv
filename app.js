@@ -587,6 +587,7 @@ const state = {
   selectedMod: 0,
   flamMode: false,
   syScale: 'minor',
+  cyMode: 'hat',
   lockKit: false,
   presetIndex: 0,
   playStep: -1,
@@ -651,16 +652,26 @@ function modConfigLines(mod, params, kitPitch = 0) {
   }
 
   if (mod.id === 'cy') {
+    const cyEnv = state.cyMode === 'rev'
+      ? `env 0 ${Math.max(0.22, dec * 2.6).toFixed(3)} 0.025 0 0.02 env 1 ${Math.max(0.22, dec * 2.6).toFixed(3)} 0.020 0 0.02`
+      : state.cyMode === 'crash'
+        ? `env 0 0.002 ${Math.max(0.55, dec * 4.5).toFixed(3)} 0 0.050 env 1 0.002 ${Math.max(0.25, fDec * 4.0).toFixed(3)} 0 0.04`
+        : `env 0 0.001 ${dec.toFixed(3)} 0 0.018 env 1 0.001 ${fDec.toFixed(3)} 0 0.015`;
+    const metalEnv = state.cyMode === 'rev'
+      ? `env 0 ${Math.max(0.20, dec * 2.4).toFixed(3)} 0.025 0 0.02`
+      : state.cyMode === 'crash'
+        ? `env 0 0.002 ${Math.max(0.40, nDec * 4.0).toFixed(3)} 0 0.04`
+        : `env 0 0.001 ${nDec.toFixed(3)} 0 0.015`;
     lines.push(
       `voice ${mod.vTone} wave 6 amp ${params.toneLvl.toFixed(1)} ` +
       `filter_mode 2,1 filter_freq ${Math.round(params.noiseTone)} filter_res ${mod.noiseRes} filter_env_depth ${Math.round(params.sweep)} ` +
-      `env 0 0.001 ${dec.toFixed(3)} 0 0.018 env 1 0.001 ${fDec.toFixed(3)} 0 0.015 ` +
+      `${cyEnv} ` +
       `pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)} bc6 ` +
       `voice_link_gate ${mod.vNoise},${mod.vClick} voice_link_sync ${mod.vNoise},${mod.vClick}`,
       `voice ${mod.vTone} vt "${mod.code}_CYM"`,
       `voice ${mod.vNoise} wave 1 midi_note ${pitch} amp ${(params.noiseLvl - 6).toFixed(1)} ` +
       `filter_mode 2,1 filter_freq 6200 filter_res 2.0 ` +
-      `env 0 0.001 ${nDec.toFixed(3)} 0 0.015 pan ${params.pan.toFixed(2)} bc6`,
+      `${metalEnv} pan ${params.pan.toFixed(2)} bc6`,
       `voice ${mod.vNoise} vt "${mod.code}_METAL"`,
       `voice ${mod.vClick} wave 6 amp ${params.clickLvl.toFixed(1)} ` +
       `filter_mode 1,1 filter_freq ${mod.clickFreq} filter_res ${mod.clickRes} env 0 0.0005 0.006 0 0.002 ` +
@@ -997,6 +1008,10 @@ function syncModuleParam(mod, key, val) {
   } else if (key === 'bend') {
     sendSkode(`voice ${mod.vTone} pitch_env_depth ${val.toFixed(2)}`);
   } else if (key === 'decay') {
+    if (mod.id === 'cy') {
+      sendSkode(modConfigLines(mod, state.kit.cy, state.mods.kitPitch).join('\n'));
+      return;
+    }
     const dec = Math.max(0.03, val);
     const pDec = Math.max(0.025, dec * 0.71);
     const nDec = Math.max(0.03, dec * (mod.noiseRatio || 0.55));
@@ -1189,6 +1204,7 @@ function renderVoiceHeader() {
   $('voiceSub').textContent = mod.desc;
   $('editingLabel').textContent = `EDITING: ${mod.code} (${mod.name})`;
   $('syScaleSelect').style.display = mod.id === 'sy' ? '' : 'none';
+  $('cyModeSelect').style.display = mod.id === 'cy' ? '' : 'none';
   $('muteBtn').classList.toggle('m-on', !!state.mutes[mod.id]);
   $('soloBtn').classList.toggle('s-on', !!state.solos[mod.id]);
 }
@@ -1894,6 +1910,11 @@ function bindEvents() {
     $('flamModeBtn').classList.toggle('active', state.flamMode);
   };
   $('syScaleSelect').onchange = (e) => { state.syScale = e.target.value; };
+  $('cyModeSelect').onchange = (e) => {
+    state.cyMode = e.target.value;
+    if (workletReady) sendSkode(modConfigLines(MODULES[5], state.kit.cy, state.mods.kitPitch).join('\n'));
+    showToast(`CY mode: ${e.target.options[e.target.selectedIndex].text}`);
+  };
 
   // Hack actions
   $('reverbTypeSelect').onchange = (e) => {
