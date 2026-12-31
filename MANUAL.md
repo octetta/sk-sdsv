@@ -1,5 +1,19 @@
 # SK-SDSV User Manual
 
+## Quick Use Card
+| Action | How |
+| :--- | :--- |
+| **Play / Stop / Hit Pad** | `Space` / `T` (or tap hex pad; `PADS ▸` for 8-pad touch mode) |
+| **Per-Instrument Accent** | **ACCENT MODE** or `Shift+Click` on any step (gold border) |
+| **Flam (26ms Double-Hit)** | **FLAM MODE**, `Alt+Click`, or the **FLAM** row |
+| **Keep Sounds Across Presets** | Toggle **LOCK KIT** before switching **PATTERN** |
+| **Sculpt / Reset a Knob** | Open **SOUND ▸**; double-click any knob to reset |
+| **Crash vs. Reverse Cymbal** | Select **CR** → **SOUND ▸** → **CR MODE** (`Crash` / `Rev Cym`) |
+| **Circuit Bend / Undo** | Open **HACK / CIRCUIT BEND ▸** → choose target → **BEND** / **UNDO BEND** |
+| **Live `sk3>` REPL & Kit Sheet** | Click **Osko** (top-left mascot) → **VOICES** / **PRINT KIT** / **DUMP .SK** |
+
+---
+
 ## 1. Top Transport & Pattern Bar
 - **START / STOP** (`Space`): Starts or stops the sequencer.
 - **REC**: Live-records hits from the hex pad (`T` key or `PADS` drawer) into the playhead step.

@@ -2046,6 +2046,11 @@ function bindEvents() {
     showToast('Factory SDS-V kit restored');
   };
 
+  // Quick Use Card
+  $('quickHelpBtn').onclick = () => { $('helpModal').hidden = false; };
+  $('helpCloseBtn').onclick = () => { $('helpModal').hidden = true; };
+  $('helpModal').onclick = (e) => { if (e.target === $('helpModal')) $('helpModal').hidden = true; };
+
   // Osko REPL
   $('oskoReplBtn').onclick = async () => {
     await ensureEngine();

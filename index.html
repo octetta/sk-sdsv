@@ -23,6 +23,7 @@
             <span class="brand-name">SK-SDSV</span>
             <span class="brand-sub">SDS-V SYNTH</span>
           </div>
+          <button type="button" class="btn btn-util" id="quickHelpBtn" title="Quick Use Card">?</button>
         </div>
 
         <div class="transport-group">
@@ -256,6 +257,31 @@
 
     <!-- STATUS TOAST -->
     <div class="status-toast" id="statusToast" aria-live="polite"></div>
+
+    <!-- QUICK USE CARD MODAL -->
+    <div class="repl-modal" id="helpModal" hidden>
+      <div class="repl-panel" style="max-width: 640px;">
+        <div class="repl-header">
+          <div class="repl-title-wrap">
+            <img src="osko-sdsv.png" alt="Osko" class="repl-osko" />
+            <span>SK-SDSV — QUICK USE CARD</span>
+          </div>
+          <button type="button" class="btn btn-danger" id="helpCloseBtn">✕</button>
+        </div>
+        <div class="repl-output" style="font-family: var(--font-ui); font-size: 12.5px; line-height: 1.55;">
+          <p><strong>Transport &amp; Patterns:</strong> <code>Space</code> = Start/Stop • <code>T</code> = Hit active hex pad • <strong>A1–A4 / CHAIN</strong> = 4 banks • <strong>LOCK KIT</strong> = keep drum sounds while browsing presets.</p>
+          <p style="margin-top:8px;"><strong>Sequencer Grid:</strong> Click step = Toggle hit (on <code>SY</code>, cycles scale notes) • <strong>ACCENT MODE</strong> or <code>Shift+Click</code> = Accent <em>only</em> that drum (gold border) • <strong>FLAM MODE</strong> or <code>Alt+Click</code> = 26ms double-stroke.</p>
+          <p style="margin-top:8px;"><strong>Rack Drawers:</strong></p>
+          <ul style="margin:4px 0 0 18px;">
+            <li><strong>PADS ▸</strong>: 8 touch-friendly hex pads (top = soft, bottom = hard; works with <code>REC</code>).</li>
+            <li><strong>SOUND ▸</strong>: 11 synth knobs per module (double-click any knob to reset). <code>CR</code> has <strong>Crash / Rev Cym</strong> mode.</li>
+            <li><strong>MIXER ▸</strong>: 8-channel level, Mute, and Solo strip.</li>
+            <li><strong>HACK / CIRCUIT BEND ▸</strong>: Tempo-synced LFOs (<code>LFO SYNC</code>), <code>PAN LFO</code>, <code>FM CLANG</code> + <code>CLANG RATIO</code>, <code>STARVE S&amp;H</code>, <code>HUMANIZE</code>, and targeted <code>BEND</code> + <code>UNDO BEND</code>.</li>
+          </ul>
+          <p style="margin-top:8px;"><strong>Osko Mascot:</strong> Click Osko in the top-left badge for the live <code>sk3&gt;</code> REPL, <strong>VOICES</strong>, <strong>PRINT KIT</strong>, and <strong>DUMP .SK</strong>. <strong>WebMIDI:</strong> Works with VMPK (<code>C4–A4</code> white keys = drums, other keys = <code>SY</code>).</p>
+        </div>
+      </div>
+    </div>
 
     <!-- HIDDEN SK3 LIVE REPL MODAL (OPENED BY OSKO) -->
     <div class="repl-modal" id="replModal" hidden>
