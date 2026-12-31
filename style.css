@@ -761,17 +761,31 @@ html, body {
   border-bottom: 2px solid var(--simmons-red);
 }
 .step-keys-meta {
-  display: flex;
+  display: grid;
+  grid-template-columns: 220px auto 1fr;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin-bottom: 6px;
 }
 .editing-lbl {
   font-size: 11px;
   font-weight: 800;
   color: #36342f;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hint-lbl {
+  font-size: 10.5px;
+  color: #4f4c45;
+  font-weight: 600;
+  text-align: right;
+}
+@media (max-width: 780px) {
+  .step-keys-meta {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
 }
 .step-mode-btns {
   display: flex;
