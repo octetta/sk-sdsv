@@ -2385,6 +2385,12 @@ function bindEvents() {
       if (mod) {
         await ensureEngine();
         triggerModule(mod, 0.92, mod.id === 'sy' ? state.kit.sy.pitch : null, 0);
+        const pad = document.querySelector(`.perf-hex-pad[data-mod-id="${mod.id}"]`);
+        if (pad) { pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 85); }
+        if (MODULES[state.selectedMod].id === mod.id) {
+          $('triggerPadBtn').classList.add('hit');
+          setTimeout(() => $('triggerPadBtn').classList.remove('hit'), 85);
+        }
         if (state.recording && state.playing && state.playStep >= 0) {
           state.banks[state.activeBank].tracks[mod.id][state.playStep] = 1;
           renderGrid();
