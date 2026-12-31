@@ -77,9 +77,9 @@ html, body {
 }
 
 .osko-btn {
-  background: #14161a;
-  border: 1px solid #444b59;
-  border-radius: 5px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
   padding: 2px;
   cursor: pointer;
   display: flex;
@@ -1032,6 +1032,9 @@ html, body {
   width: 24px;
   height: 24px;
   image-rendering: pixelated;
+  background: #f8fafc;
+  border-radius: 5px;
+  padding: 2px;
 }
 .repl-head-actions {
   display: flex;
