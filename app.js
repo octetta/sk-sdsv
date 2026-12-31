@@ -1493,29 +1493,42 @@ async function exportWavFile() {
 }
 
 // CIRCUIT BEND & UNDO
+function bendSingleModule(mod) {
+  const k = state.kit[mod.id];
+  k.pitch = Math.max(20, Math.min(82, k.pitch + Math.round((Math.random() - 0.5) * 18)));
+  k.bend = +(Math.random() * 5.5 + 0.4).toFixed(2);
+  k.noiseTone = Math.round(300 + Math.random() * 7500);
+  k.sweep = Math.round(Math.random() * 4200);
+}
+
 function bendKit() {
   state.undoBendSnapshot = {
     kit: JSON.parse(JSON.stringify(state.kit)),
     mods: { ...state.mods }
   };
   $('undoBendBtn').style.display = '';
-  for (const mod of MODULES) {
-    const k = state.kit[mod.id];
-    k.pitch = Math.max(20, Math.min(82, k.pitch + Math.round((Math.random() - 0.5) * 18)));
-    k.bend = +(Math.random() * 5.5 + 0.4).toFixed(2);
-    k.noiseTone = Math.round(300 + Math.random() * 7500);
-    k.sweep = Math.round(Math.random() * 4200);
+  const target = $('bendTargetSelect')?.value || 'all';
+
+  if (target === 'all' || target === 'mods') {
+    state.mods.wobble = +(Math.random() * 24).toFixed(1);
+    state.mods.filtChop = Math.round(Math.random() * 2400);
+    state.mods.noiseStutter = +(Math.random() * 14).toFixed(1);
+    state.mods.clang = Math.round(Math.random() * 340);
+    state.mods.sampleHold = +(Math.random() * 0.35).toFixed(2);
   }
-  state.mods.wobble = +(Math.random() * 24).toFixed(1);
-  state.mods.filtChop = Math.round(Math.random() * 2400);
-  state.mods.noiseStutter = +(Math.random() * 14).toFixed(1);
-  state.mods.clang = Math.round(Math.random() * 340);
-  state.mods.sampleHold = +(Math.random() * 0.35).toFixed(2);
+  if (target === 'all') {
+    MODULES.forEach(bendSingleModule);
+  } else if (target === 'active') {
+    bendSingleModule(MODULES[state.selectedMod]);
+  } else if (target !== 'mods') {
+    const mod = MODULES.find(m => m.id === target);
+    if (mod) bendSingleModule(mod);
+  }
 
   if (workletReady) sendSkode(buildFullSkScript());
   renderSoundKnobs();
   renderHackKnobs();
-  showToast('Circuit bent! Click UNDO BEND to revert.');
+  showToast(`Bent (${target})! Click UNDO BEND to revert.`);
 }
 
 // OSCILLOSCOPE

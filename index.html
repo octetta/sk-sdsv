@@ -209,7 +209,22 @@
               <option value="2">3</option>
             </select>
           </label>
-          <button type="button" class="btn btn-bend" id="bendKitBtn" title="Mutate module circuits &amp; LFOs">BEND KIT</button>
+          <label class="hack-select-pill">
+            <span>BEND</span>
+            <select id="bendTargetSelect" title="Target for BEND button">
+              <option value="all" selected>All + Mods</option>
+              <option value="active">Active Mod</option>
+              <option value="mods">Global Mods</option>
+              <option value="bd">BD</option>
+              <option value="sd">SD</option>
+              <option value="ht">HT</option>
+              <option value="mt">MT</option>
+              <option value="lt">LT</option>
+              <option value="cy">CY</option>
+              <option value="sy">SY</option>
+            </select>
+          </label>
+          <button type="button" class="btn btn-bend" id="bendKitBtn" title="Mutate selected target circuits &amp; LFOs">BEND</button>
           <button type="button" class="btn btn-util" id="undoBendBtn" style="display:none;">UNDO BEND</button>
           <button type="button" class="btn btn-util" id="resetModsBtn">RESET MODS</button>
           <button type="button" class="btn btn-danger" id="factoryResetBtn">FACTORY KIT</button>
