@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#b91c1c" />
+  <title>SK-SDSV — Simmons Drum Synthesizer</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="chassis" id="chassis">
+    <!-- STICKY TOP TRANSPORT & PRESET BAR -->
+    <header class="top-rack">
+      <div class="top-row-1">
+        <div class="brand-badge">
+          <button type="button" class="osko-btn" id="oskoReplBtn" title="Osko — Open sk3> Live REPL &amp; Kit Inspector">
+            <img src="osko-sdsv.png" alt="Osko" class="osko-img" />
+          </button>
+          <div class="brand-titles">
+            <span class="brand-name">SK-SDSV</span>
+            <span class="brand-sub">SDS-V SYNTH</span>
+          </div>
+        </div>
+
+        <div class="transport-group">
+          <button type="button" class="btn btn-start" id="startStopBtn">START</button>
+          <button type="button" class="btn btn-rec" id="recBtn" title="Live Step Record">REC</button>
+        </div>
+
+        <div class="top-controls-group">
+          <label class="top-pill">
+            <span class="pill-lbl">TEMPO</span>
+            <input type="range" id="tempoSlider" min="40" max="240" value="122" />
+            <span class="led-val" id="tempoVal">122</span>
+          </label>
+          <label class="top-pill">
+            <span class="pill-lbl">STEPS</span>
+            <select id="stepsSelect">
+              <option value="16" selected>16</option>
+              <option value="12">12</option>
+              <option value="8">8</option>
+              <option value="7">7</option>
+              <option value="6">6</option>
+              <option value="5">5</option>
+              <option value="4">4</option>
+            </select>
+          </label>
+          <label class="top-pill">
+            <span class="pill-lbl">SWING</span>
+            <select id="shuffleSelect">
+              <option value="50">50%</option>
+              <option value="54">54%</option>
+              <option value="58">58%</option>
+              <option value="62">62%</option>
+              <option value="66">66%</option>
+              <option value="70">70%</option>
+            </select>
+          </label>
+          <label class="top-pill">
+            <span class="pill-lbl">ACC</span>
+            <input type="range" id="accentSlider" min="0" max="6" step="0.5" value="3.5" />
+            <span class="led-val" id="accentVal">+3.5</span>
+          </label>
+          <label class="top-pill">
+            <span class="pill-lbl">MASTER</span>
+            <input type="range" id="masterSlider" min="-24" max="6" step="0.5" value="-2" />
+            <span class="led-val" id="masterVal">-2.0 dB</span>
+          </label>
+        </div>
+
+        <canvas id="scopeCanvas" class="scope-canvas" width="160" height="32" title="Master Output Scope"></canvas>
+      </div>
+
+      <div class="top-row-2">
+        <div class="bank-group" id="bankGroup">
+          <button type="button" class="btn btn-bank active" data-bank="0">A1</button>
+          <button type="button" class="btn btn-bank" data-bank="1">A2</button>
+          <button type="button" class="btn btn-bank" data-bank="2">A3</button>
+          <button type="button" class="btn btn-bank" data-bank="3">A4</button>
+          <button type="button" class="btn btn-chain" id="chainBtn" title="Chain A1→A2→A3→A4">CHAIN</button>
+        </div>
+
+        <label class="preset-wrap">
+          <span class="pill-lbl">PATTERN</span>
+          <select id="presetSelect" class="preset-select"></select>
+        </label>
+
+        <div class="action-group">
+          <button type="button" class="btn btn-util" id="lockKitBtn" title="Keep current drum kit when switching patterns">LOCK KIT</button>
+          <button type="button" class="btn btn-util" id="savePatBtn" title="Save pattern &amp; kit to browser storage">SAVE</button>
+          <button type="button" class="btn btn-util" id="delPatBtn" title="Delete saved pattern" style="display:none;">DEL</button>
+          <button type="button" class="btn btn-util" id="shareBtn" title="Copy shareable URL">SHARE</button>
+          <button type="button" class="btn btn-util" id="exportWavBtn" title="Render offline WAV">WAV</button>
+          <button type="button" class="btn btn-util" id="exportSkBtn" title="Download Skode .sk file">.SK</button>
+          <button type="button" class="btn btn-util" id="clearBtn" title="Clear current bank (or all)">CLEAR</button>
+          <button type="button" class="btn btn-util" id="undoClearBtn" style="display:none;">UNDO</button>
+          <button type="button" class="btn btn-util" id="fillBtn" title="Quick fill / Euclidean groove">FILL</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- MODULE SELECTOR STRIP & HEXAGONAL PAD RACK -->
+    <section class="rack-deck">
+      <div class="module-bar">
+        <div class="module-tabs" id="moduleTabs"></div>
+        <div class="module-bar-right">
+          <button type="button" class="btn btn-drawer" id="soundToggleBtn" aria-expanded="true">SOUND ▾</button>
+          <button type="button" class="btn btn-drawer" id="mixerToggleBtn" aria-expanded="false">MIXER ▸</button>
+        </div>
+      </div>
+
+      <!-- ALIGNED 7-MODULE MIXER DRAWER -->
+      <div class="mixer-drawer" id="mixerDrawer" hidden>
+        <div class="mixer-grid" id="mixerGrid"></div>
+      </div>
+
+      <!-- ACTIVE MODULE HEADER + HEX PAD + QUICK ACTIONS -->
+      <div class="voice-strip">
+        <div class="voice-identity">
+          <button type="button" class="hex-pad" id="triggerPadBtn" title="Trigger selected module (or press T)">
+            <span class="hex-pad-inner" id="triggerPadLabel">BD</span>
+          </button>
+          <div class="voice-meta">
+            <div class="voice-title" id="voiceTitle">BD — BASS DRUM</div>
+            <div class="voice-sub" id="voiceSub">Analog Triangle + Filtered Noise + 6ms Click</div>
+          </div>
+        </div>
+
+        <div class="voice-actions">
+          <button type="button" class="btn btn-ms" id="muteBtn">MUTE</button>
+          <button type="button" class="btn btn-ms" id="soloBtn">SOLO</button>
+          <span class="action-sep"></span>
+          <button type="button" class="btn btn-pat-op" id="clearRowBtn">CLR ROW</button>
+          <button type="button" class="btn btn-pat-op" id="fill18Btn">1/8</button>
+          <button type="button" class="btn btn-pat-op" id="fill116Btn">1/16</button>
+          <button type="button" class="btn btn-pat-op" id="euclidBtn">EUCLID</button>
+        </div>
+      </div>
+
+      <!-- MODULE SYNTH KNOB PANEL (SIMMONS SDS-V MODULE FACEPLATE) -->
+      <div class="sound-drawer" id="soundDrawer">
+        <div class="knob-bank" id="soundKnobBank"></div>
+      </div>
+    </section>
+
+    <!-- 16-STEP MATRIX -->
+    <section class="sequencer-deck">
+      <div class="grid-scroll">
+        <div class="seq-grid" id="seqGrid"></div>
+      </div>
+    </section>
+
+    <!-- FIXED-ALIGNMENT STEP KEYS -->
+    <section class="step-keys-deck">
+      <div class="step-keys-meta">
+        <span class="editing-lbl" id="editingLabel">EDITING: BD (BASS DRUM)</span>
+        <div class="step-mode-btns">
+          <button type="button" class="btn btn-mode" id="flamModeBtn">FLAM MODE</button>
+          <select id="syScaleSelect" class="sy-scale-select" style="display:none;" title="SY Synth Note Scale">
+            <option value="minor">Minor</option>
+            <option value="dorian">Dorian</option>
+            <option value="phrygian">Phrygian</option>
+            <option value="pentatonic">Pentatonic</option>
+            <option value="chromatic">Chromatic</option>
+          </select>
+        </div>
+        <span class="hint-lbl">Space = Play • Shift+Click = Accent • Alt+Click = Flam</span>
+      </div>
+      <div class="step-keys-row" id="stepKeysRow"></div>
+    </section>
+
+    <!-- HACK / CIRCUIT BEND BAR -->
+    <section class="hack-deck">
+      <div class="hack-bar" id="hackToggleBar">
+        <div class="hack-bar-left">
+          <button type="button" class="btn btn-hack-toggle" id="hackToggleBtn" aria-expanded="false">HACK / CIRCUIT BEND ▸</button>
+          <span class="hack-tagline">Cross wires, modulate noise, starve the clock</span>
+        </div>
+        <div class="hack-bar-right">
+          <span class="version-badge" id="versionBadge">sk3 7.4.2 • SK-SDSV v0.9.0</span>
+        </div>
+      </div>
+
+      <div class="hack-drawer" id="hackDrawer" hidden>
+        <div class="hack-knobs-row" id="hackKnobsRow"></div>
+        <div class="hack-actions-row">
+          <label class="hack-select-pill">
+            <span>REVERB</span>
+            <select id="reverbTypeSelect">
+              <option value="0">Room</option>
+              <option value="1" selected>Hall</option>
+              <option value="2">Plate</option>
+              <option value="3">Cavern</option>
+            </select>
+          </label>
+          <label class="hack-select-pill">
+            <span>MIDI OUT</span>
+            <select id="midiOutSelect"><option value="">Off</option></select>
+          </label>
+          <label class="hack-select-pill">
+            <span>CH</span>
+            <select id="midiChSelect">
+              <option value="9" selected>10</option>
+              <option value="0">1</option>
+              <option value="1">2</option>
+              <option value="2">3</option>
+            </select>
+          </label>
+          <button type="button" class="btn btn-bend" id="bendKitBtn" title="Mutate module circuits &amp; LFOs">BEND KIT</button>
+          <button type="button" class="btn btn-util" id="undoBendBtn" style="display:none;">UNDO BEND</button>
+          <button type="button" class="btn btn-util" id="resetModsBtn">RESET MODS</button>
+          <button type="button" class="btn btn-danger" id="factoryResetBtn">FACTORY KIT</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATUS TOAST -->
+    <div class="status-toast" id="statusToast" aria-live="polite"></div>
+
+    <!-- HIDDEN SK3 LIVE REPL MODAL (OPENED BY OSKO) -->
+    <div class="repl-modal" id="replModal" hidden>
+      <div class="repl-panel">
+        <div class="repl-header">
+          <div class="repl-title-wrap">
+            <img src="osko-sdsv.png" alt="Osko" class="repl-osko" />
+            <span>sk3&gt; LIVE REPL &amp; SDS-V VOICE INSPECTOR</span>
+          </div>
+          <div class="repl-head-actions">
+            <button type="button" class="btn btn-util" id="replVoicesBtn">VOICES</button>
+            <button type="button" class="btn btn-util" id="replPrintKitBtn">PRINT KIT</button>
+            <button type="button" class="btn btn-util" id="replDumpSkBtn">DUMP .SK</button>
+            <button type="button" class="btn btn-util" id="replClearBtn">CLEAR</button>
+            <button type="button" class="btn btn-danger" id="replCloseBtn">✕</button>
+          </div>
+        </div>
+        <pre class="repl-output" id="replOutput"></pre>
+        <form class="repl-input-row" id="replForm">
+          <span class="repl-prompt">sk3&gt;</span>
+          <input type="text" id="replInput" placeholder="e.g. voice 0 pitch_env_depth 8  or  lfo PITCH 27.5 4 SIN  or  help" autocomplete="off" />
+          <button type="submit" class="btn btn-start">SEND</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1885 @@
+/* SK-SDSV — Simmons SDS-V Drum Synthesizer & Sequencer
+ * Powered by sk3 7.4.2 AudioWorklet WASM Engine
+ */
+
+const SK_SDSV_VERSION = '0.9.0';
+const STEPS = 16;
+const BANKS = 4;
+const MOD_VOICES = [0, 3, 6, 9, 12, 15, 18];
+const NOISE_VOICES = [1, 4, 7, 10, 13, 16];
+const CLICK_VOICES = [2, 5, 8, 11, 14, 17];
+const ALL_DRUM_VOICES = Array.from({ length: 19 }, (_, i) => i);
+
+const MODULES = [
+  {
+    id: 'bd', code: 'BD', name: 'BASS DRUM', desc: 'SDS-V Triangle + Filtered Noise + 6ms Click',
+    vTone: 0, vNoise: 1, vClick: 2, midiNoteOut: 36,
+    defaults: {
+      pitch: 33, bend: 1.17, decay: 0.45, toneLvl: -1, noiseLvl: -22,
+      noiseTone: 700, sweep: 900, clickLvl: -18, pan: 0, chorus: 0, reverb: 5
+    },
+    toneWave: 4, noiseRes: 0.7, clickFreq: 1400, clickRes: 0.7
+  },
+  {
+    id: 'sd', code: 'SD', name: 'SNARE DRUM', desc: 'Punchy SDS-V Body + Crisp Snare Noise',
+    vTone: 3, vNoise: 4, vClick: 5, midiNoteOut: 38,
+    defaults: {
+      pitch: 54, bend: 0.58, decay: 0.24, toneLvl: -9, noiseLvl: -9,
+      noiseTone: 3800, sweep: 2500, clickLvl: -16, pan: 0, chorus: 0, reverb: 18
+    },
+    toneWave: 4, noiseRes: 1.4, clickFreq: 7600, clickRes: 1.4
+  },
+  {
+    id: 'ht', code: 'HT', name: 'HI TOM', desc: 'Signature Simmons Hex-Pad High Tom',
+    vTone: 6, vNoise: 7, vClick: 8, midiNoteOut: 50,
+    defaults: {
+      pitch: 52, bend: 0.83, decay: 0.40, toneLvl: -5, noiseLvl: -18,
+      noiseTone: 1600, sweep: 1800, clickLvl: -21, pan: -0.35, chorus: 8, reverb: 22
+    },
+    toneWave: 4, noiseRes: 1.0, clickFreq: 3200, clickRes: 1.0
+  },
+  {
+    id: 'mt', code: 'MT', name: 'MID TOM', desc: 'Signature Simmons Hex-Pad Mid Tom',
+    vTone: 9, vNoise: 10, vClick: 11, midiNoteOut: 47,
+    defaults: {
+      pitch: 47, bend: 0.83, decay: 0.50, toneLvl: -5, noiseLvl: -18,
+      noiseTone: 1200, sweep: 1400, clickLvl: -21, pan: 0.1, chorus: 8, reverb: 22
+    },
+    toneWave: 4, noiseRes: 1.0, clickFreq: 2400, clickRes: 1.0
+  },
+  {
+    id: 'lt', code: 'LT', name: 'LOW TOM', desc: 'Signature Simmons Hex-Pad Low Tom',
+    vTone: 12, vNoise: 13, vClick: 14, midiNoteOut: 43,
+    defaults: {
+      pitch: 42, bend: 0.83, decay: 0.65, toneLvl: -5, noiseLvl: -18,
+      noiseTone: 900, sweep: 1100, clickLvl: -21, pan: 0.4, chorus: 8, reverb: 24
+    },
+    toneWave: 4, noiseRes: 1.0, clickFreq: 1800, clickRes: 1.0
+  },
+  {
+    id: 'cy', code: 'CY', name: 'CYM / HAT', desc: 'Metallic FM + High-Pass Noise Cymbal/Hat',
+    vTone: 15, vNoise: 16, vClick: 17, midiNoteOut: 42,
+    defaults: {
+      pitch: 74, bend: 0.15, decay: 0.22, toneLvl: -14, noiseLvl: -8,
+      noiseTone: 7400, sweep: 2200, clickLvl: -16, pan: -0.2, chorus: 12, reverb: 20
+    },
+    toneWave: 2, noiseRes: 1.6, clickFreq: 9200, clickRes: 1.2
+  },
+  {
+    id: 'sy', code: 'SY', name: 'SYNTH / EFEX', desc: 'Melodic SDS-V Bassline & Efex Module (v18)',
+    vTone: 18, vNoise: -1, vClick: -1, midiNoteOut: 48,
+    defaults: {
+      pitch: 36, bend: 0.25, decay: 0.28, toneLvl: -4, noiseLvl: -36,
+      noiseTone: 1800, sweep: 1400, clickLvl: -36, pan: 0, chorus: 18, reverb: 28
+    },
+    toneWave: 2, noiseRes: 1.8, clickFreq: 2000, clickRes: 1.0
+  }
+];
+
+const SCALES = {
+  minor: [36, 38, 39, 41, 43, 44, 46, 48, 50, 51, 53, 55, 56, 58, 60],
+  dorian: [36, 38, 39, 41, 43, 45, 46, 48, 50, 51, 53, 55, 57, 58, 60],
+  phrygian: [36, 37, 39, 41, 43, 44, 46, 48, 49, 51, 53, 55, 56, 58, 60],
+  pentatonic: [36, 39, 41, 43, 46, 48, 51, 53, 55, 58, 60, 63, 65, 67, 70],
+  chromatic: Array.from({ length: 25 }, (_, i) => 36 + i)
+};
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+function midiToName(n) {
+  return NOTE_NAMES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
+}
+
+const DEFAULT_MODS = {
+  wobble: 0,
+  filtChop: 0,
+  noiseStutter: 0,
+  clang: 0,
+  sampleHold: 0,
+  bitCrush: 0,
+  kitPitch: 0,
+  reverbType: 1
+};
+
+// 18 Curated Simmons SDS-V Presets (Grouped, each with A1-A4 banks + optional kit tweaks + SY notes)
+const PRESETS = [
+  {
+    group: 'Classic New Wave & 80s Pop',
+    name: '01: Rio / Duran Hex Drive (128)',
+    bpm: 128, swing: 54, steps: 16,
+    a1: {
+      acc: 'x...x...x...x...',
+      bd:  'x...x...x...x...',
+      sd:  '....x.......x...',
+      ht:  '..x...x.........',
+      mt:  '..........x..x..',
+      lt:  '..............xx',
+      cy:  'x.x.x.x.x.x.x.x.',
+      sy:  { 0: 36, 2: 36, 4: 39, 6: 36, 8: 43, 10: 41, 12: 39, 14: 38 }
+    },
+    a2: {
+      acc: 'x...x...x...x..x',
+      bd:  'x..xx...x...x...',
+      sd:  '....x.......x..x',
+      ht:  '..x...x...x.....',
+      mt:  '............x...',
+      lt:  '..............xx',
+      cy:  'x.x.x.x.x.x.x.xx',
+      sy:  { 0: 36, 2: 48, 4: 39, 6: 36, 8: 43, 10: 46, 12: 43, 14: 41 }
+    },
+    a3: {
+      acc: 'x...x...x...x...',
+      bd:  'x...x..xx...x...',
+      sd:  '....x.......x...',
+      ht:  'x.x.......x.....',
+      mt:  '....x.x.....x...',
+      lt:  '........x.x...xx',
+      cy:  'x.x.x.x.x.x.x.x.',
+      sy:  { 0: 41, 3: 41, 6: 44, 8: 43, 11: 39, 14: 38 }
+    },
+    a4: {
+      acc: 'x.x.x.x.x.x.x.xx',
+      bd:  'x...x...x.......',
+      sd:  '....x...x.x.x.x.',
+      ht:  'xx..............',
+      mt:  '..xx....xx......',
+      lt:  '....xxxx..xxxxxx',
+      cy:  'x...x...x...x...',
+      sy:  { 0: 43, 4: 43, 8: 46, 12: 48, 14: 46 }
+    }
+  },
+  {
+    group: 'Classic New Wave & 80s Pop',
+    name: '02: Sheffield Electro / League (118)',
+    bpm: 118, swing: 50, steps: 16,
+    kit: { bd: { decay: 0.35, bend: 1.45 }, sd: { noiseLvl: -6, decay: 0.28 } },
+    a1: {
+      acc: 'x.......x.......',
+      bd:  'x..x..x...x.....',
+      sd:  '....x.......x...',
+      ht:  '..x.............',
+      mt:  '........x.......',
+      lt:  '............x.x.',
+      cy:  'x.x.x.x.x.x.x.x.',
+      sy:  { 0: 36, 4: 36, 8: 39, 10: 41, 12: 43, 14: 41 }
+    },
+    a2: {
+      acc: 'x.......x...x...',
+      bd:  'x..x..x...x..x..',
+      sd:  '....x.......x...',
+      ht:  '..x...x.........',
+      mt:  '..........x.....',
+      lt:  '............xxx.',
+      cy:  'x.x.x.x.x.x.x.xx',
+      sy:  { 0: 36, 3: 36, 6: 39, 8: 43, 12: 44, 14: 43 }
+    },
+    a3: {
+      acc: 'x...x...x...x...',
+      bd:  'x...x...x...x...',
+      sd:  '....x.......x...',
+      ht:  '..x...x...x...x.',
+      mt:  '................',
+      lt:  'x.......x.......',
+      cy:  'x.x.x.x.x.x.x.x.',
+      sy:  { 0: 41, 4: 41, 8: 43, 12: 48 }
+    },
+    a4: {
+      acc: 'x.x.x.x.x.x.x.x.',
+      bd:  'x..x..x...x.....',
+      sd:  '....x.....x.x.x.',
+      ht:  'x.x.............',
+      mt:  '....x.x.........',
+      lt:  '........xxxx....',
+      cy:  'x.x.x.x.x.x.x...',
+      sy:  { 0: 43, 4: 46, 8: 48, 12: 46, 14: 43 }
+    }
+  },
+  {
+    group: 'Classic New Wave & 80s Pop',
+    name: '03: Spandau Gold Tom Cascade (114)',
+    bpm: 114, swing: 54, steps: 16,
+    kit: { ht: { decay: 0.55, reverb: 38 }, mt: { decay: 0.62, reverb: 38 }, lt: { decay: 0.78, reverb: 40 } },
+    a1: {
+      acc: 'x...x...x...x...',
+      bd:  'x.....x.x.......',
+      sd:  '....x.......x...',
+      ht:  '..........xx....',
+      mt:  '............xx..',
+      lt:  '..............xx',
+      cy:  'x.x.x.x.x.x.x.x.',
+      sy:  { 0: 36, 6: 36, 8: 43, 12: 41 }
+    },
+    a2: {
+      acc: 'x...x...x...x...',
+      bd:  'x.....x.x..x....',
+      sd:  '....x.......x...',
+      ht:  '..x.......xx....',
+      mt:  '............xx..',
+      lt:  '..............xx',
+      cy:  'x.x.x.x.x.x.x.x.',
+      sy:  { 0: 36, 6: 39, 8: 43, 12: 46 }
+    }
+  },
+  {
+    group: 'Classic New Wave & 80s Pop',
+    name: '04: Synth-Pop Radio Hook (124)',
+    bpm: 124, swing: 50, steps: 16,
+    a1: {
+      acc: 'x...x...x...x...',
+      bd:  'x...x...x...x...',
+      sd:  '....x.......x...',
+      ht:  '.......x........',
+      mt:  '.........x......',
+      lt:  '.............x..',
+      cy:  '..x...x...x...x.',
+      sy:  { 0: 36, 2: 48, 4: 36, 6: 48, 8: 39, 10: 51, 12: 41, 14: 53 }
+    },
+    a2: {
+      acc: 'x...x...x...x.x.',
+      bd:  'x...x...x...x...',
+      sd:  '....x.......x..x',
+      ht:  '......x..x......',
+      mt:  '...........x....',
+      lt:  '.............xxx',
+      cy:  'x.x.x.x.x.x.x.x.',
+      sy:  { 0: 36, 2: 48, 4: 39, 6: 51, 8: 43, 10: 55, 12: 46, 14: 58 }
+    }
+  },
+  {
+    group: 'Italo, Hi-NRG & Electro-Funk',
+    name: '05: Italo Laser Toms (126)',
+    bpm: 126, swing: 50, steps: 16,
+    kit: { bd: { bend: 1.85, pitch: 35 }, ht: { bend: 1.25 }, mt: { bend: 1.25 }, lt: { bend: 1.25 } },
+    a1: {
+      acc: 'x...x...x...x...',
+      bd:  'x...x...x...x...',
+      sd:  '....x.......x...',
+      ht:  '..x.......x.....',
+      mt:  '......x.....x...',
+      lt:  '..............xx',
+      cy:  'x.xxx.xxx.xxx.xx',
+      sy:  { 0: 36, 2: 48, 4: 36, 6: 48, 8: 43, 10: 55, 12: 41, 14: 53 }
+    },
+    a2: {
+      acc: 'x...x...x...x...',
+      bd:  'x...x...x...x...',
+      sd:  '....x.......x...',
+      ht:  'xx..xx..........',
+      mt:  '......xx..xx....',
+      lt:  '............xxxx',
+      cy:  'x.x.x.x.x.x.x.x.',
+      sy:  { 0: 39, 2: 51, 4: 39, 6: 51, 8: 41, 10: 53, 12: 43, 14: 55 }
+    }
+  },
+  {
+    group: 'Italo, Hi-NRG & Electro-Funk',
+    name: '06: Planet Simmons Electro (125)',
+    bpm: 125, swing: 54, steps: 16,
+    kit: { sd: { noiseTone: 4600, decay: 0.30 }, bd: { decay: 0.55, pitch: 31 } },
+    a1: {
+      acc: 'x.....x...x.....',
+      bd:  'x..x..x...x.....',
+      sd:  '....x.......x...',
+      ht:  '........x.......',
+      mt:  '..........x.....',
+      lt:  '..............x.',
+      cy:  'xxxxxxxxxxxxxxxx',
+      sy:  { 0: 36, 3: 36, 6: 39, 8: 36, 12: 43, 14: 41 }
+    },
+    a2: {
+      acc: 'x.....x...x...x.',
+      bd:  'x..x..x...x..x..',
+      sd:  '....x.......x..x',
+      ht:  '..x.....x.......',
+      mt:  '..........x.....',
+      lt:  '............x.x.',
+      cy:  'x.xxx.xxx.xxx.xx',
+      sy:  { 0: 36, 3: 48, 6: 39, 10: 41, 12: 43, 14: 46 }
+    }
+  },
+  {
+    group: 'Italo, Hi-NRG & Electro-Funk',
+    name: '07: Boogie Hex Slap (112)',
+    bpm: 112, swing: 62, steps: 16,
+    a1: {
+      acc: 'x...x...x...x...',
+      bd:  'x..x..x...x.....',
+      sd:  '....x.......x...',
+      ht:  '.......x........',
+      mt:  '.........x......',
+      lt:  '............x.x.',
+      cy:  'x.x.x.x.x.x.x.x.',
+      sy:  { 0: 36, 2: 39, 4: 41, 7: 43, 8: 36, 11: 46, 14: 43 }
+    }
+  },
+  {
+    group: 'Prog, Odd-Time & Rock',
+    name: '08: Bruford 7/8 Hex Matrix (134)',
+    bpm: 134, swing: 50, steps: 7,
+    a1: {
+      acc: 'x..x.x..........',
+      bd:  'x..x............',
+      sd:  '..x..x..........',
+      ht:  '.x..............',
+      mt:  '....x...........',
+      lt:  '......x.........',
+      cy:  'xxxxxxx.........',
+      sy:  { 0: 36, 2: 43, 4: 41, 6: 39 }
+    },
+    a2: {
+      acc: 'x..x.x..........',
+      bd:  'x...x...........',
+      sd:  '..x...x.........',
+      ht:  '.x..x...........',
+      mt:  '.....x..........',
+      lt:  '......x.........',
+      cy:  'x.x.x.x.........',
+      sy:  { 0: 36, 2: 48, 3: 46, 5: 43 }
+    }
+  },
+  {
+    group: 'Prog, Odd-Time & Rock',
+    name: '09: Arena 5/4 Simmons Chase (138)',
+    bpm: 138, swing: 50, steps: 5,
+    a1: {
+      acc: 'x..x............',
+      bd:  'x..x............',
+      sd:  '..x.x...........',
+      ht:  '.x..............',
+      mt:  '...x............',
+      lt:  '....x...........',
+      cy:  'xxxxx...........',
+      sy:  { 0: 36, 2: 43, 4: 46 }
+    }
+  },
+  {
+    group: 'Prog, Odd-Time & Rock',
+    name: '10: 12/8 Power Ballad Fill (96)',
+    bpm: 96, swing: 50, steps: 12,
+    kit: { sd: { decay: 0.34, reverb: 42 }, lt: { decay: 0.85, reverb: 38 } },
+    a1: {
+      acc: 'x.....x.........',
+      bd:  'x..x..x..x......',
+      sd:  '......x.........',
+      ht:  '........x.......',
+      mt:  '.........xx.....',
+      lt:  '...........x....',
+      cy:  'x..x..x..x......',
+      sy:  { 0: 36, 6: 41, 9: 43 }
+    }
+  },
+  {
+    group: 'Industrial, EBM & Darkwave',
+    name: '11: EBM Body Hammer (130)',
+    bpm: 130, swing: 50, steps: 16,
+    mods: { clang: 120, bitCrush: 15 },
+    kit: { bd: { pitch: 31, bend: 1.5 }, sd: { noiseTone: 2900, decay: 0.22 } },
+    a1: {
+      acc: 'x...x...x...x...',
+      bd:  'x...x...x...x...',
+      sd:  '....x.......x...',
+      ht:  '..x.......x.....',
+      mt:  '......x.........',
+      lt:  '............x.x.',
+      cy:  '..x...x...x...x.',
+      sy:  { 0: 36, 2: 36, 4: 37, 6: 36, 8: 36, 10: 39, 12: 37, 14: 36 }
+    },
+    a2: {
+      acc: 'x...x...x...x...',
+      bd:  'x..xx...x..xx...',
+      sd:  '....x.......x..x',
+      ht:  '..x...x.........',
+      mt:  '........x.x.....',
+      lt:  '............x.x.',
+      cy:  'x.x.x.x.x.x.x.x.',
+      sy:  { 0: 36, 2: 37, 4: 39, 6: 37, 8: 36, 10: 43, 12: 41, 14: 37 }
+    }
+  },
+  {
+    group: 'Industrial, EBM & Darkwave',
+    name: '12: Metallic Factory Stomp (122)',
+    bpm: 122, swing: 50, steps: 16,
+    mods: { clang: 260, wobble: 8, filtChop: 1200 },
+    a1: {
+      acc: 'x...x...x...x...',
+      bd:  'x.....x.x.......',
+      sd:  '....x.......x...',
+      ht:  '..x.......x.....',
+      mt:  '........x.......',
+      lt:  '............x.x.',
+      cy:  'x...x...x...x...',
+      sy:  { 0: 36, 4: 36, 8: 42, 12: 37 }
+    }
+  },
+  {
+    group: 'Industrial, EBM & Darkwave',
+    name: '13: Goth Cavern Toms (116)',
+    bpm: 116, swing: 50, steps: 16,
+    mods: { reverbType: 3 },
+    kit: { ht: { reverb: 55 }, mt: { reverb: 55 }, lt: { reverb: 60 }, sd: { reverb: 50 } },
+    a1: {
+      acc: 'x.......x.......',
+      bd:  'x..x....x..x....',
+      sd:  '....x.......x...',
+      ht:  '.......x........',
+      mt:  '..........x.....',
+      lt:  '............xx..',
+      cy:  'x.x.x.x.x.x.x.x.',
+      sy:  { 0: 36, 4: 43, 8: 44, 12: 43 }
+    }
+  },
+  {
+    group: 'Experimental & Circuit-Bent',
+    name: '14: Wobble & Noise Stutter (124)',
+    bpm: 124, swing: 58, steps: 16,
+    mods: { wobble: 12, filtChop: 1800, noiseStutter: 16 },
+    a1: {
+      acc: 'x...x...x...x...',
+      bd:  'x...x...x...x...',
+      sd:  '....x.......x...',
+      ht:  '..x...x.........',
+      mt:  '..........x.....',
+      lt:  '............x.x.',
+      cy:  'x.x.x.x.x.x.x.x.',
+      sy:  { 0: 36, 3: 48, 6: 43, 8: 39, 11: 46, 14: 41 }
+    }
+  },
+  {
+    group: 'Experimental & Circuit-Bent',
+    name: '15: Starved Clock Glitch (132)',
+    bpm: 132, swing: 50, steps: 16,
+    mods: { sampleHold: 0.35, bitCrush: 42, wobble: 18, clang: 190 },
+    kit: { bd: { bend: 3.5 }, ht: { bend: 2.8 }, lt: { bend: 2.4 } },
+    a1: {
+      acc: 'x..x..x...x..x..',
+      bd:  'x..x..x...x.....',
+      sd:  '....x....x..x...',
+      ht:  '.x......x.....x.',
+      mt:  '...x......x.....',
+      lt:  '......x......x..',
+      cy:  'x.xx.xx.x.xx.xx.',
+      sy:  { 0: 36, 2: 50, 5: 37, 8: 48, 10: 39, 13: 55 }
+    }
+  },
+  {
+    group: 'Experimental & Circuit-Bent',
+    name: '16: 8-Octave Laser Meltdown (140)',
+    bpm: 140, swing: 50, steps: 16,
+    mods: { wobble: 28, filtChop: 2800, clang: 340, sampleHold: 0.22 },
+    kit: { bd: { bend: 7.5, decay: 0.55 }, ht: { bend: 6.0 }, mt: { bend: 5.5 }, lt: { bend: 5.0 } },
+    a1: {
+      acc: 'x.x.x.x.x.x.x.x.',
+      bd:  'x...x...x...x...',
+      sd:  '..x...x...x...x.',
+      ht:  'x..x..x..x..x...',
+      mt:  '.x..x..x..x..x..',
+      lt:  '..x..x..x..x..xx',
+      cy:  'x.x.x.x.x.x.x.x.',
+      sy:  { 0: 36, 4: 48, 8: 60, 12: 43 }
+    }
+  },
+  {
+    group: 'Experimental & Circuit-Bent',
+    name: '17: Ambient Simmons Dub (92)',
+    bpm: 92, swing: 62, steps: 16,
+    mods: { reverbType: 3, filtChop: 700 },
+    kit: {
+      bd: { decay: 0.65, reverb: 30 },
+      ht: { decay: 0.72, reverb: 62, chorus: 35 },
+      mt: { decay: 0.80, reverb: 62, chorus: 35 },
+      lt: { decay: 0.95, reverb: 65, chorus: 35 }
+    },
+    a1: {
+      acc: 'x.......x.......',
+      bd:  'x.........x.....',
+      sd:  '....x.......x...',
+      ht:  '..x.............',
+      mt:  '........x.......',
+      lt:  '..............x.',
+      cy:  'x...x...x...x...',
+      sy:  { 0: 36, 6: 43, 8: 41, 14: 39 }
+    }
+  },
+  {
+    group: 'Experimental & Circuit-Bent',
+    name: '18: Blank Canvas (Init)',
+    bpm: 120, swing: 50, steps: 16,
+    a1: {
+      acc: '................',
+      bd:  'x...x...x...x...',
+      sd:  '....x.......x...',
+      ht:  '................',
+      mt:  '................',
+      lt:  '................',
+      cy:  'x.x.x.x.x.x.x.x.',
+      sy:  {}
+    }
+  }
+];
+
+function createBlankBank() {
+  const bank = {
+    acc: Array(STEPS).fill(false),
+    flam: Array(STEPS).fill(false),
+    tracks: {},
+    syNotes: Array(STEPS).fill(null)
+  };
+  for (const m of MODULES) bank.tracks[m.id] = Array(STEPS).fill(false);
+  return bank;
+}
+
+function parseStr16(str) {
+  const arr = Array(STEPS).fill(false);
+  if (!str) return arr;
+  for (let i = 0; i < Math.min(STEPS, str.length); i++) {
+    arr[i] = str[i] === 'x' || str[i] === 'X' || str[i] === '1';
+  }
+  return arr;
+}
+
+function encodeBank(bank) {
+  const acc = bank.acc.map(v => (v ? 'x' : '.')).join('');
+  const flam = bank.flam.map(v => (v ? 'x' : '.')).join('');
+  const tracks = {};
+  for (const m of MODULES) tracks[m.id] = bank.tracks[m.id].map(v => (v ? 'x' : '.')).join('');
+  const sy = {};
+  bank.syNotes.forEach((n, i) => { if (n !== null) sy[i] = n; });
+  return { acc, flam, tracks, sy };
+}
+
+function decodeBank(raw) {
+  const b = createBlankBank();
+  if (!raw) return b;
+  b.acc = parseStr16(raw.acc);
+  b.flam = parseStr16(raw.flam);
+  for (const m of MODULES) {
+    const str = raw.tracks ? raw.tracks[m.id] : raw[m.id];
+    b.tracks[m.id] = parseStr16(str);
+  }
+  if (raw.sy) {
+    for (const [k, v] of Object.entries(raw.sy)) {
+      const idx = parseInt(k, 10);
+      if (idx >= 0 && idx < STEPS && Number.isFinite(v)) {
+        b.syNotes[idx] = v;
+        b.tracks.sy[idx] = true;
+      }
+    }
+  }
+  return b;
+}
+
+function defaultKit() {
+  const k = {};
+  for (const m of MODULES) k[m.id] = { ...m.defaults };
+  return k;
+}
+
+const state = {
+  playing: false,
+  recording: false,
+  bpm: 122,
+  steps: 16,
+  swing: 54,
+  accentGain: 3.5,
+  masterDb: -2.0,
+  activeBank: 0,
+  chainMode: false,
+  chainPos: 0,
+  selectedMod: 0,
+  flamMode: false,
+  syScale: 'minor',
+  lockKit: false,
+  presetIndex: 0,
+  playStep: -1,
+  kit: defaultKit(),
+  mods: { ...DEFAULT_MODS },
+  mutes: Object.fromEntries(MODULES.map(m => [m.id, false])),
+  solos: Object.fromEntries(MODULES.map(m => [m.id, false])),
+  banks: Array.from({ length: BANKS }, createBlankBank),
+  undoClearSnapshot: null,
+  undoBendSnapshot: null,
+  midiOutId: '',
+  midiOutPort: null,
+  midiCh: 9
+};
+
+let audioCtx = null;
+let workletNode = null;
+let analyserNode = null;
+let workletReady = false;
+let engineBooting = null;
+let schedTimer = null;
+let nextStepTime = 0;
+let currentStep = 0;
+let scopeTimer = null;
+
+// DOM refs
+const $ = (id) => document.getElementById(id);
+const toastEl = $('statusToast');
+let toastTimer = null;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2300);
+}
+
+function appendRepl(line) {
+  const out = $('replOutput');
+  if (!out) return;
+  out.textContent += (out.textContent ? '\n' : '') + line;
+  out.scrollTop = out.scrollHeight;
+}
+
+// SKODE GENERATION
+function modConfigLines(mod, params, kitPitch = 0) {
+  const lines = [];
+  const pitch = Math.max(12, Math.min(108, params.pitch + kitPitch));
+  const dec = Math.max(0.03, params.decay);
+  const pDec = Math.max(0.025, dec * 0.72);
+  const nDec = Math.max(0.03, dec * 0.65);
+  const fDec = Math.max(0.02, dec * 0.45);
+
+  if (mod.id === 'sy') {
+    lines.push(
+      `voice ${mod.vTone} wave ${mod.toneWave} midi_note ${pitch} amp ${params.toneLvl.toFixed(1)} ` +
+      `env 0 0.002 ${dec.toFixed(3)} 0 0.03 env 2 0.001 ${pDec.toFixed(3)} 0 0.02 pitch_env_depth ${params.bend.toFixed(2)} ` +
+      `filter_mode 0,1 filter_freq ${Math.round(params.noiseTone)} filter_res 1.8 filter_env_depth ${Math.round(params.sweep)} ` +
+      `env 1 0.001 ${fDec.toFixed(3)} 0 0.02 pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)}`,
+      `voice ${mod.vTone} vt "${mod.code}:${mod.name}"`
+    );
+    return lines;
+  }
+
+  // Tone voice
+  lines.push(
+    `voice ${mod.vTone} wave ${mod.toneWave} midi_note ${pitch} amp ${params.toneLvl.toFixed(1)} ` +
+    `env 0 0.001 ${dec.toFixed(3)} 0 0.02 env 2 0.001 ${pDec.toFixed(3)} 0 0.02 pitch_env_depth ${params.bend.toFixed(2)} ` +
+    `pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)} ` +
+    `voice_link_gate ${mod.vNoise},${mod.vClick} voice_link_sync ${mod.vNoise},${mod.vClick}`,
+    `voice ${mod.vTone} vt "${mod.code}_TONE"`
+  );
+
+  // Noise voice
+  const noiseMode = mod.id === 'cy' ? '2,1' : '1,1';
+  lines.push(
+    `voice ${mod.vNoise} wave 6 amp ${params.noiseLvl.toFixed(1)} ` +
+    `filter_mode ${noiseMode} filter_freq ${Math.round(params.noiseTone)} filter_res ${mod.noiseRes} ` +
+    `env 0 0.001 ${nDec.toFixed(3)} 0 0.02 env 1 0.001 ${fDec.toFixed(3)} 0 0.02 filter_env_depth ${Math.round(params.sweep)} ` +
+    `pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)}`,
+    `voice ${mod.vNoise} vt "${mod.code}_NOISE"`
+  );
+
+  // Click transient voice (6ms SDS-V impact click)
+  lines.push(
+    `voice ${mod.vClick} wave 6 amp ${params.clickLvl.toFixed(1)} ` +
+    `filter_mode 1,1 filter_freq ${mod.clickFreq} filter_res ${mod.clickRes} env 0 0.0005 0.006 0 0.002 ` +
+    `pan ${params.pan.toFixed(2)}`,
+    `voice ${mod.vClick} vt "${mod.code}_CLICK"`
+  );
+
+  return lines;
+}
+
+function buildModsLines() {
+  const m = state.mods;
+  const lines = [];
+  // Silent FM metallic clang source (v20 from sdsv_mod_demo.sk)
+  lines.push('voice 20 wave 0 mute 1 amp 0 freq_ratio 1.41 env 0 0.001 0.15 0 0.02');
+  lines.push('voice 20 vt "CLANG_MOD"');
+  lines.push(`reverb_type ${m.reverbType}`);
+  lines.push(`master ${state.masterDb.toFixed(1)}`);
+
+  const toneList = [0, 3, 6, 9, 12];
+  for (const v of toneList) {
+    lines.push(`voice ${v} lfo PITCH 27.5 ${m.wobble.toFixed(2)} SIN`);
+    if (m.clang > 0) {
+      lines.push(`voice ${v} freq_mod_mode 2 freq_mod 20,${Math.round(m.clang)},0 voice_link_gate ${v + 1},${v + 2},20 voice_link_sync ${v + 1},${v + 2},20`);
+    } else {
+      lines.push(`voice ${v} freq_mod_mode 0 voice_link_gate ${v + 1},${v + 2} voice_link_sync ${v + 1},${v + 2}`);
+    }
+  }
+  for (const v of [1, 4, 7, 10, 13]) {
+    lines.push(`voice ${v} lfo FILT 40 ${Math.round(m.filtChop)} SQR lfo AMP 35 ${Math.round(m.noiseStutter)} SQR`);
+  }
+  const sh = (m.sampleHold).toFixed(3);
+  const bc = (m.bitCrush / 100).toFixed(2);
+  for (const v of ALL_DRUM_VOICES) {
+    lines.push(`voice ${v} sample_hold ${sh} bit_crush ${bc}`);
+  }
+  return lines;
+}
+
+function buildFullSkScript() {
+  const lines = [
+    `// SK-SDSV v${SK_SDSV_VERSION} — Simmons SDS-V Skode Patch`,
+    `tempo ${state.bpm}`,
+    `master ${state.masterDb.toFixed(1)}`
+  ];
+  for (const mod of MODULES) {
+    lines.push(...modConfigLines(mod, state.kit[mod.id], state.mods.kitPitch));
+  }
+  lines.push(...buildModsLines());
+  return lines.join('\n');
+}
+
+function sendSkode(code) {
+  if (!workletReady || !workletNode) return;
+  for (const raw of code.split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('//')) continue;
+    workletNode.port.postMessage({ type: 'cmd', text: line });
+  }
+}
+
+// ENGINE INIT (AudioWorklet, zero SharedArrayBuffer)
+async function ensureEngine() {
+  if (workletReady) {
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    return;
+  }
+  if (engineBooting) return engineBooting;
+  engineBooting = (async () => {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC({ latencyHint: 'interactive' });
+    await audioCtx.audioWorklet.addModule('skred_worklet_processor.js');
+
+    workletNode = new AudioWorkletNode(audioCtx, 'skred-processor', {
+      numberOfInputs: 0,
+      numberOfOutputs: 1,
+      outputChannelCount: [2]
+    });
+    analyserNode = audioCtx.createAnalyser();
+    analyserNode.fftSize = 256;
+    workletNode.connect(analyserNode);
+    analyserNode.connect(audioCtx.destination);
+
+    await new Promise((resolve, reject) => {
+      workletNode.port.onmessage = (ev) => {
+        const msg = ev.data;
+        if (!msg) return;
+        if (msg.type === 'ready') {
+          workletReady = true;
+          resolve();
+        } else if (msg.type === 'error') {
+          appendRepl(`[err] ${msg.error || msg.message}`);
+          reject(new Error(msg.error || 'Worklet error'));
+        } else if (msg.type === 'log_lines' && Array.isArray(msg.lines)) {
+          msg.lines.forEach(l => appendRepl(l));
+        } else if (msg.type === 'log' && msg.line) {
+          appendRepl(msg.line);
+        }
+      };
+      workletNode.port.postMessage({ type: 'init' });
+    });
+
+    sendSkode(buildFullSkScript());
+    startScope();
+  })();
+  return engineBooting;
+}
+
+// VOICE AUDITION & STEP TRIGGERING
+function isModuleAudible(modId) {
+  const anySolo = Object.values(state.solos).some(Boolean);
+  if (anySolo) return !!state.solos[modId];
+  return !state.mutes[modId];
+}
+
+function triggerModule(mod, velocity = 0.82, midiNoteOverride = null, delaySec = 0) {
+  if (!workletReady) return;
+  const v = mod.vTone;
+  const prefix = delaySec > 0 ? `~${delaySec.toFixed(4)} ` : '';
+  if (midiNoteOverride !== null && mod.id === 'sy') {
+    const note = Math.max(12, Math.min(108, midiNoteOverride + state.mods.kitPitch));
+    sendSkode(`${prefix}voice ${v} midi_note ${note} velocity ${velocity.toFixed(2)} gate 1`);
+  } else {
+    sendSkode(`${prefix}voice ${v} velocity ${velocity.toFixed(2)} gate 1`);
+  }
+  sendMidiTrigger(mod, velocity, midiNoteOverride);
+}
+
+function sendMidiTrigger(mod, velocity, midiNoteOverride) {
+  if (!state.midiOutPort) return;
+  const note = midiNoteOverride !== null ? midiNoteOverride : mod.midiNoteOut;
+  const vel = Math.max(1, Math.min(127, Math.round(velocity * 127)));
+  const ch = state.midiCh & 0x0f;
+  try {
+    state.midiOutPort.send([0x90 | ch, note & 0x7f, vel]);
+    setTimeout(() => {
+      try { state.midiOutPort.send([0x80 | ch, note & 0x7f, 0]); } catch (_) {}
+    }, 90);
+  } catch (_) {}
+}
+
+// LOOKAHEAD SEQUENCER
+function stepDurationSec(stepIdx) {
+  const base = 60 / state.bpm / 4;
+  const sw = (state.swing - 50) / 100;
+  return stepIdx % 2 === 0 ? base * (1 + sw * 2) : base * (1 - sw * 2);
+}
+
+function scheduleStep(stepIdx) {
+  const bank = state.banks[state.activeBank];
+  const isAcc = bank.acc[stepIdx];
+  const isFlam = bank.flam[stepIdx];
+  const vel = isAcc ? Math.min(1.25, 0.8 + state.accentGain * 0.07) : 0.78;
+
+  for (const mod of MODULES) {
+    if (!bank.tracks[mod.id][stepIdx]) continue;
+    if (!isModuleAudible(mod.id)) continue;
+    const noteOverride = mod.id === 'sy' ? bank.syNotes[stepIdx] : null;
+    triggerModule(mod, vel, noteOverride, 0);
+    if (isFlam && mod.id !== 'sy') {
+      triggerModule(mod, vel * 0.62, noteOverride, 0.026);
+    }
+  }
+}
+
+function schedulerTick() {
+  if (!state.playing || !audioCtx) return;
+  while (nextStepTime < audioCtx.currentTime + 0.08) {
+    const step = currentStep;
+    scheduleStep(step);
+    const visualDelayMs = Math.max(0, (nextStepTime - audioCtx.currentTime) * 1000);
+    setTimeout(() => {
+      if (!state.playing) return;
+      state.playStep = step;
+      updatePlayheadUI(step);
+    }, visualDelayMs);
+
+    nextStepTime += stepDurationSec(step);
+    currentStep++;
+    if (currentStep >= state.steps) {
+      currentStep = 0;
+      if (state.chainMode) {
+        state.activeBank = (state.activeBank + 1) % BANKS;
+        updateBankButtons();
+        renderGrid();
+        renderStepKeys();
+      }
+    }
+  }
+}
+
+async function togglePlay() {
+  await ensureEngine();
+  state.playing = !state.playing;
+  const btn = $('startStopBtn');
+  if (state.playing) {
+    btn.textContent = 'STOP';
+    btn.classList.add('playing');
+    currentStep = 0;
+    nextStepTime = audioCtx.currentTime + 0.03;
+    schedTimer = setInterval(schedulerTick, 20);
+  } else {
+    btn.textContent = 'START';
+    btn.classList.remove('playing');
+    clearInterval(schedTimer);
+    state.playStep = -1;
+    updatePlayheadUI(-1);
+  }
+}
+
+// KNOB FACTORY (with 55ms delta-only throttled updates + dblclick reset)
+function createKnob({ label, min, max, step = 1, value, defaultVal, format, onInput }) {
+  const wrap = document.createElement('div');
+  wrap.className = 'knob-wrap';
+
+  const lbl = document.createElement('div');
+  lbl.className = 'knob-lbl';
+  lbl.textContent = label;
+
+  const dial = document.createElement('div');
+  dial.className = 'knob-dial';
+
+  const valEl = document.createElement('div');
+  valEl.className = 'knob-val';
+
+  let cur = value;
+  let lastEmit = 0;
+  let pendingTimer = null;
+
+  function setVisual(v) {
+    cur = Math.max(min, Math.min(max, v));
+    const norm = (cur - min) / (max - min || 1);
+    const deg = -135 + norm * 270;
+    dial.style.setProperty('--knob-deg', `${deg.toFixed(1)}deg`);
+    valEl.textContent = format(cur);
+  }
+
+  function emit(v, flush = false) {
+    setVisual(v);
+    const now = performance.now();
+    if (flush || now - lastEmit >= 55) {
+      lastEmit = now;
+      clearTimeout(pendingTimer);
+      onInput(cur);
+    } else {
+      clearTimeout(pendingTimer);
+      pendingTimer = setTimeout(() => {
+        lastEmit = performance.now();
+        onInput(cur);
+      }, 55);
+    }
+  }
+
+  setVisual(cur);
+
+  let startY = 0;
+  let startVal = cur;
+  dial.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    dial.setPointerCapture(e.pointerId);
+    startY = e.clientY;
+    startVal = cur;
+    const onMove = (ev) => {
+      const dy = startY - ev.clientY;
+      const range = max - min;
+      let next = startVal + (dy / 130) * range;
+      next = Math.round(next / step) * step;
+      emit(next, false);
+    };
+    const onUp = () => {
+      dial.removeEventListener('pointermove', onMove);
+      dial.removeEventListener('pointerup', onUp);
+      emit(cur, true);
+    };
+    dial.addEventListener('pointermove', onMove);
+    dial.addEventListener('pointerup', onUp);
+  });
+
+  dial.addEventListener('dblclick', () => {
+    emit(defaultVal, true);
+  });
+
+  wrap.append(lbl, dial, valEl);
+  return wrap;
+}
+
+// DELTA-ONLY MODULE PARAM SYNC (eliminates audio glitches)
+function syncModuleParam(mod, key, val) {
+  state.kit[mod.id][key] = val;
+  if (!workletReady) return;
+  const kp = state.mods.kitPitch;
+  if (key === 'pitch') {
+    const p = Math.max(12, Math.min(108, val + kp));
+    sendSkode(`voice ${mod.vTone} midi_note ${p}`);
+  } else if (key === 'bend') {
+    sendSkode(`voice ${mod.vTone} pitch_env_depth ${val.toFixed(2)}`);
+  } else if (key === 'decay') {
+    const dec = Math.max(0.03, val);
+    const pDec = Math.max(0.025, dec * 0.72);
+    const nDec = Math.max(0.03, dec * 0.65);
+    const fDec = Math.max(0.02, dec * 0.45);
+    let code = `voice ${mod.vTone} env 0 0.001 ${dec.toFixed(3)} 0 0.02 env 2 0.001 ${pDec.toFixed(3)} 0 0.02`;
+    if (mod.vNoise >= 0) {
+      code += `\nvoice ${mod.vNoise} env 0 0.001 ${nDec.toFixed(3)} 0 0.02 env 1 0.001 ${fDec.toFixed(3)} 0 0.02`;
+    }
+    sendSkode(code);
+  } else if (key === 'toneLvl') {
+    sendSkode(`voice ${mod.vTone} amp ${val.toFixed(1)}`);
+  } else if (key === 'noiseLvl' && mod.vNoise >= 0) {
+    sendSkode(`voice ${mod.vNoise} amp ${val.toFixed(1)}`);
+  } else if (key === 'noiseTone') {
+    const target = mod.vNoise >= 0 ? mod.vNoise : mod.vTone;
+    sendSkode(`voice ${target} filter_freq ${Math.round(val)}`);
+  } else if (key === 'sweep') {
+    const target = mod.vNoise >= 0 ? mod.vNoise : mod.vTone;
+    sendSkode(`voice ${target} filter_env_depth ${Math.round(val)}`);
+  } else if (key === 'clickLvl' && mod.vClick >= 0) {
+    sendSkode(`voice ${mod.vClick} amp ${val.toFixed(1)}`);
+  } else if (key === 'pan') {
+    let code = `voice ${mod.vTone} pan ${val.toFixed(2)}`;
+    if (mod.vNoise >= 0) code += ` voice ${mod.vNoise} pan ${val.toFixed(2)}`;
+    if (mod.vClick >= 0) code += ` voice ${mod.vClick} pan ${val.toFixed(2)}`;
+    sendSkode(code);
+  } else if (key === 'chorus') {
+    const c = (val / 100).toFixed(2);
+    let code = `voice ${mod.vTone} chorus ${c}`;
+    if (mod.vNoise >= 0) code += ` voice ${mod.vNoise} chorus ${c}`;
+    sendSkode(code);
+  } else if (key === 'reverb') {
+    const r = (val / 100).toFixed(2);
+    let code = `voice ${mod.vTone} reverb ${r}`;
+    if (mod.vNoise >= 0) code += ` voice ${mod.vNoise} reverb ${r}`;
+    sendSkode(code);
+  }
+}
+
+// UI RENDERING
+function renderModuleTabs() {
+  const wrap = $('moduleTabs');
+  wrap.innerHTML = '';
+  MODULES.forEach((m, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mod-tab';
+    if (idx === state.selectedMod) btn.classList.add('active');
+    if (state.mutes[m.id]) btn.classList.add('muted');
+    if (state.solos[m.id]) btn.classList.add('soloed');
+    btn.textContent = m.code;
+    btn.onclick = () => selectModule(idx);
+    wrap.appendChild(btn);
+  });
+}
+
+function renderMixer() {
+  const grid = $('mixerGrid');
+  grid.innerHTML = '';
+  MODULES.forEach((m, idx) => {
+    const strip = document.createElement('div');
+    strip.className = 'mixer-strip';
+    const name = document.createElement('div');
+    name.className = 'mixer-strip-name';
+    name.textContent = m.code;
+
+    const knob = createKnob({
+      label: 'LVL',
+      min: -36, max: 6, step: 0.5,
+      value: state.kit[m.id].toneLvl,
+      defaultVal: m.defaults.toneLvl,
+      format: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)}`,
+      onInput: (v) => {
+        syncModuleParam(m, 'toneLvl', v);
+        if (idx === state.selectedMod) renderSoundKnobs();
+      }
+    });
+
+    const btns = document.createElement('div');
+    btns.className = 'mixer-strip-btns';
+    const mBtn = document.createElement('button');
+    mBtn.type = 'button';
+    mBtn.className = `mini-ms${state.mutes[m.id] ? ' m-on' : ''}`;
+    mBtn.textContent = 'M';
+    mBtn.onclick = () => toggleMute(m.id);
+
+    const sBtn = document.createElement('button');
+    sBtn.type = 'button';
+    sBtn.className = `mini-ms${state.solos[m.id] ? ' s-on' : ''}`;
+    sBtn.textContent = 'S';
+    sBtn.onclick = () => toggleSolo(m.id);
+
+    btns.append(mBtn, sBtn);
+    strip.append(name, knob, btns);
+    grid.appendChild(strip);
+  });
+}
+
+function renderSoundKnobs() {
+  const mod = MODULES[state.selectedMod];
+  const p = state.kit[mod.id];
+  const d = mod.defaults;
+  const bank = $('soundKnobBank');
+  bank.innerHTML = '';
+
+  const defs = [
+    { key: 'pitch', label: 'PITCH', min: 18, max: 88, step: 1, fmt: v => midiToName(v) },
+    { key: 'bend', label: 'BEND', min: 0, max: 8, step: 0.05, fmt: v => `${v.toFixed(2)}o` },
+    { key: 'decay', label: 'DECAY', min: 0.04, max: 1.4, step: 0.01, fmt: v => `${v.toFixed(2)}s` },
+    { key: 'toneLvl', label: 'TONE LVL', min: -36, max: 6, step: 0.5, fmt: v => `${v.toFixed(1)}dB` },
+    { key: 'noiseLvl', label: 'NOISE LVL', min: -36, max: 6, step: 0.5, fmt: v => `${v.toFixed(1)}dB` },
+    { key: 'noiseTone', label: 'NOISE HZ', min: 180, max: 11000, step: 20, fmt: v => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}` },
+    { key: 'sweep', label: 'SWEEP', min: 0, max: 5000, step: 25, fmt: v => `${Math.round(v)}` },
+    { key: 'clickLvl', label: 'CLICK LVL', min: -36, max: 0, step: 0.5, fmt: v => `${v.toFixed(1)}dB` },
+    { key: 'pan', label: 'PAN', min: -1, max: 1, step: 0.05, fmt: v => Math.abs(v) < 0.04 ? 'C' : (v < 0 ? `L${Math.round(-v * 100)}` : `R${Math.round(v * 100)}`) },
+    { key: 'chorus', label: 'CHORUS', min: 0, max: 100, step: 1, fmt: v => `${Math.round(v)}%` },
+    { key: 'reverb', label: 'REVERB', min: 0, max: 100, step: 1, fmt: v => `${Math.round(v)}%` }
+  ];
+
+  for (const def of defs) {
+    if (mod.id === 'sy' && (def.key === 'noiseLvl' || def.key === 'clickLvl')) continue;
+    bank.appendChild(createKnob({
+      label: def.label,
+      min: def.min, max: def.max, step: def.step,
+      value: p[def.key],
+      defaultVal: d[def.key],
+      format: def.fmt,
+      onInput: (v) => syncModuleParam(mod, def.key, v)
+    }));
+  }
+}
+
+function renderVoiceHeader() {
+  const mod = MODULES[state.selectedMod];
+  $('triggerPadLabel').textContent = mod.code;
+  $('voiceTitle').textContent = `${mod.code} — ${mod.name}`;
+  $('voiceSub').textContent = mod.desc;
+  $('editingLabel').textContent = `EDITING: ${mod.code} (${mod.name})`;
+  $('syScaleSelect').style.display = mod.id === 'sy' ? '' : 'none';
+  $('muteBtn').classList.toggle('m-on', !!state.mutes[mod.id]);
+  $('soloBtn').classList.toggle('s-on', !!state.solos[mod.id]);
+}
+
+function renderGrid() {
+  const grid = $('seqGrid');
+  grid.innerHTML = '';
+  const bank = state.banks[state.activeBank];
+
+  // Header numbers
+  const hRow = document.createElement('div');
+  hRow.className = 'seq-row';
+  const corner = document.createElement('div');
+  corner.className = 'seq-header-cell';
+  corner.textContent = 'MODULES';
+  hRow.appendChild(corner);
+  for (let s = 0; s < STEPS; s++) {
+    const c = document.createElement('div');
+    c.className = 'seq-header-cell';
+    c.dataset.stepHead = s;
+    c.textContent = String(s + 1);
+    hRow.appendChild(c);
+  }
+  grid.appendChild(hRow);
+
+  // Accent + Flam rows
+  const metaRows = [
+    { id: 'acc', label: 'ACCENT', cls: 'accent-row', onCls: 'acc-on', arr: bank.acc },
+    { id: 'flam', label: 'FLAM', cls: 'flam-row', onCls: 'flam-on', arr: bank.flam }
+  ];
+  for (const mr of metaRows) {
+    const row = document.createElement('div');
+    row.className = 'seq-row';
+    const lbl = document.createElement('button');
+    lbl.type = 'button';
+    lbl.className = `row-label ${mr.cls}`;
+    lbl.textContent = mr.label;
+    row.appendChild(lbl);
+
+    for (let s = 0; s < STEPS; s++) {
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'step-cell';
+      if (Math.floor(s / 4) % 2 === 1) cell.classList.add('beat-group-b');
+      if (s >= state.steps) cell.classList.add('off-range');
+      if (mr.arr[s]) cell.classList.add(mr.onCls);
+      cell.dataset.step = s;
+      cell.onclick = () => {
+        mr.arr[s] = !mr.arr[s];
+        renderGrid();
+        renderStepKeys();
+      };
+      row.appendChild(cell);
+    }
+    grid.appendChild(row);
+  }
+
+  // 7 Module rows
+  MODULES.forEach((mod, mIdx) => {
+    const row = document.createElement('div');
+    row.className = 'seq-row';
+    const lbl = document.createElement('button');
+    lbl.type = 'button';
+    lbl.className = 'row-label';
+    if (mIdx === state.selectedMod) lbl.classList.add('selected');
+    if (state.mutes[mod.id]) lbl.classList.add('muted');
+    lbl.textContent = mod.code;
+    lbl.onclick = () => selectModule(mIdx);
+    row.appendChild(lbl);
+
+    for (let s = 0; s < STEPS; s++) {
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'step-cell';
+      if (Math.floor(s / 4) % 2 === 1) cell.classList.add('beat-group-b');
+      if (s >= state.steps) cell.classList.add('off-range');
+      const isOn = bank.tracks[mod.id][s];
+      if (isOn) {
+        if (mod.id === 'sy') {
+          cell.classList.add('sy-on');
+          const nName = midiToName(bank.syNotes[s] ?? state.kit.sy.pitch);
+          if (nName.includes('#')) cell.classList.add('sy-sharp');
+          cell.textContent = nName;
+        } else {
+          cell.classList.add('on');
+          if (bank.acc[s]) cell.classList.add('accented');
+          if (bank.flam[s]) cell.classList.add('flammed');
+        }
+      }
+      cell.dataset.step = s;
+      cell.onclick = (ev) => handleCellClick(mod, mIdx, s, ev);
+      row.appendChild(cell);
+    }
+    grid.appendChild(row);
+  });
+}
+
+function handleCellClick(mod, mIdx, step, ev) {
+  const bank = state.banks[state.activeBank];
+  if (ev.shiftKey) {
+    bank.acc[step] = !bank.acc[step];
+  } else if (ev.altKey) {
+    bank.flam[step] = !bank.flam[step];
+  } else if (mod.id === 'sy') {
+    const scale = SCALES[state.syScale] || SCALES.minor;
+    if (!bank.tracks.sy[step]) {
+      bank.tracks.sy[step] = true;
+      if (bank.syNotes[step] === null) bank.syNotes[step] = state.kit.sy.pitch;
+    } else {
+      const cur = bank.syNotes[step] ?? scale[0];
+      const idx = scale.indexOf(cur);
+      if (idx === -1) {
+        bank.syNotes[step] = scale[0];
+      } else if (idx + 1 < scale.length) {
+        bank.syNotes[step] = scale[idx + 1];
+      } else {
+        bank.tracks.sy[step] = false;
+        bank.syNotes[step] = null;
+      }
+    }
+  } else {
+    bank.tracks[mod.id][step] = !bank.tracks[mod.id][step];
+    if (state.flamMode && bank.tracks[mod.id][step]) bank.flam[step] = true;
+  }
+  selectModule(mIdx, false);
+  renderGrid();
+  renderStepKeys();
+}
+
+function renderStepKeys() {
+  const row = $('stepKeysRow');
+  row.innerHTML = '';
+  const spacer = document.createElement('div');
+  spacer.className = 'step-key-spacer';
+  spacer.textContent = 'STEP';
+  row.appendChild(spacer);
+
+  const mod = MODULES[state.selectedMod];
+  const bank = state.banks[state.activeBank];
+
+  for (let s = 0; s < STEPS; s++) {
+    const key = document.createElement('button');
+    key.type = 'button';
+    key.className = `step-key group-${Math.floor(s / 4) + 1}`;
+    if (bank.tracks[mod.id][s]) key.classList.add('on');
+    key.dataset.stepKey = s;
+
+    const led = document.createElement('span');
+    led.className = 'step-key-led';
+    const num = document.createElement('span');
+    num.textContent = String(s + 1);
+    key.append(led, num);
+
+    key.onclick = (ev) => handleCellClick(mod, state.selectedMod, s, ev);
+    row.appendChild(key);
+  }
+}
+
+function updatePlayheadUI(step) {
+  document.querySelectorAll('.playhead').forEach(el => el.classList.remove('playhead'));
+  document.querySelectorAll('.playhead-head').forEach(el => el.classList.remove('playhead-head'));
+  if (step < 0) return;
+  document.querySelectorAll(`[data-step="${step}"]`).forEach(el => el.classList.add('playhead'));
+  document.querySelectorAll(`[data-step-key="${step}"]`).forEach(el => el.classList.add('playhead'));
+  const head = document.querySelector(`[data-step-head="${step}"]`);
+  if (head) head.classList.add('playhead-head');
+}
+
+function renderHackKnobs() {
+  const row = $('hackKnobsRow');
+  row.innerHTML = '';
+  const defs = [
+    { key: 'wobble', label: 'LFO WOBBLE', min: 0, max: 36, step: 0.5, fmt: v => `${v.toFixed(1)}` },
+    { key: 'filtChop', label: 'FILT CHOP', min: 0, max: 3200, step: 25, fmt: v => `${Math.round(v)}` },
+    { key: 'noiseStutter', label: 'STUTTER', min: 0, max: 24, step: 0.5, fmt: v => `${v.toFixed(1)}dB` },
+    { key: 'clang', label: 'FM CLANG', min: 0, max: 450, step: 5, fmt: v => `${Math.round(v)}` },
+    { key: 'sampleHold', label: 'STARVE S&H', min: 0, max: 0.8, step: 0.01, fmt: v => `${v.toFixed(2)}` },
+    { key: 'bitCrush', label: 'BIT CRUSH', min: 0, max: 90, step: 1, fmt: v => `${Math.round(v)}%` },
+    { key: 'kitPitch', label: 'KIT PITCH', min: -12, max: 12, step: 1, fmt: v => `${v >= 0 ? '+' : ''}${v}st` }
+  ];
+
+  for (const def of defs) {
+    row.appendChild(createKnob({
+      label: def.label,
+      min: def.min, max: def.max, step: def.step,
+      value: state.mods[def.key],
+      defaultVal: DEFAULT_MODS[def.key],
+      format: def.fmt,
+      onInput: (v) => {
+        state.mods[def.key] = v;
+        if (!workletReady) return;
+        if (def.key === 'kitPitch') {
+          const lines = MODULES.map(m => `voice ${m.vTone} midi_note ${Math.max(12, Math.min(108, state.kit[m.id].pitch + v))}`);
+          sendSkode(lines.join('\n'));
+        } else {
+          sendSkode(buildModsLines().join('\n'));
+        }
+      }
+    }));
+  }
+}
+
+// MODULE SELECTION / MUTE / SOLO
+function selectModule(idx, rerender = true) {
+  state.selectedMod = idx;
+  renderModuleTabs();
+  renderVoiceHeader();
+  renderSoundKnobs();
+  if (rerender) {
+    renderGrid();
+    renderStepKeys();
+  }
+}
+
+function toggleMute(modId) {
+  state.mutes[modId] = !state.mutes[modId];
+  if (state.mutes[modId]) state.solos[modId] = false;
+  renderModuleTabs();
+  renderVoiceHeader();
+  renderMixer();
+  renderGrid();
+}
+
+function toggleSolo(modId) {
+  state.solos[modId] = !state.solos[modId];
+  if (state.solos[modId]) state.mutes[modId] = false;
+  renderModuleTabs();
+  renderVoiceHeader();
+  renderMixer();
+  renderGrid();
+}
+
+// PRESETS & STORAGE
+const USER_STORAGE_KEY = 'sk-sdsv-user-patterns-v1';
+function getUserPatterns() {
+  try { return JSON.parse(localStorage.getItem(USER_STORAGE_KEY) || '[]'); } catch { return []; }
+}
+function saveUserPatterns(list) {
+  localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(list));
+}
+
+function populatePresets() {
+  const sel = $('presetSelect');
+  sel.innerHTML = '';
+  const groups = new Map();
+  PRESETS.forEach((p, idx) => {
+    if (!groups.has(p.group)) groups.set(p.group, []);
+    groups.get(p.group).push({ p, idx });
+  });
+  for (const [gName, items] of groups.entries()) {
+    const og = document.createElement('optgroup');
+    og.label = gName;
+    for (const { p, idx } of items) {
+      const opt = document.createElement('option');
+      opt.value = `factory:${idx}`;
+      opt.textContent = p.name;
+      og.appendChild(opt);
+    }
+    sel.appendChild(og);
+  }
+  const userPats = getUserPatterns();
+  if (userPats.length) {
+    const og = document.createElement('optgroup');
+    og.label = 'User Saved';
+    userPats.forEach((up, idx) => {
+      const opt = document.createElement('option');
+      opt.value = `user:${idx}`;
+      opt.textContent = up.name;
+      og.appendChild(opt);
+    });
+    sel.appendChild(og);
+  }
+}
+
+function applyPresetData(p) {
+  state.bpm = p.bpm || 122;
+  state.swing = p.swing || 50;
+  state.steps = p.steps || 16;
+  $('tempoSlider').value = state.bpm;
+  $('tempoVal').textContent = String(state.bpm);
+  $('stepsSelect').value = String(state.steps);
+  $('shuffleSelect').value = String(state.swing);
+
+  if (!state.lockKit) {
+    state.kit = defaultKit();
+    if (p.kit) {
+      for (const [mid, overrides] of Object.entries(p.kit)) {
+        if (state.kit[mid]) Object.assign(state.kit[mid], overrides);
+      }
+    }
+    state.mods = { ...DEFAULT_MODS, ...(p.mods || {}) };
+    $('reverbTypeSelect').value = String(state.mods.reverbType);
+  }
+
+  state.banks[0] = decodeBank(p.a1);
+  state.banks[1] = decodeBank(p.a2 || p.a1);
+  state.banks[2] = decodeBank(p.a3 || p.a2 || p.a1);
+  state.banks[3] = decodeBank(p.a4 || p.a1);
+
+  if (workletReady) sendSkode(buildFullSkScript());
+  renderSoundKnobs();
+  renderMixer();
+  renderHackKnobs();
+  renderGrid();
+  renderStepKeys();
+}
+
+function updateBankButtons() {
+  document.querySelectorAll('#bankGroup .btn-bank').forEach(btn => {
+    btn.classList.toggle('active', Number(btn.dataset.bank) === state.activeBank);
+  });
+}
+
+// WAV EXPORT (Offline stereo render using current pattern & WebAudio fallback or Skode)
+function exportSkFile() {
+  const blob = new Blob([buildFullSkScript()], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `sk-sdsv-kit-${Date.now()}.sk`;
+  a.click();
+}
+
+async function exportWavFile() {
+  await ensureEngine();
+  showToast('Rendering 1-bar stereo WAV...');
+  const dest = audioCtx.createMediaStreamDestination();
+  workletNode.connect(dest);
+  const rec = new MediaRecorder(dest.stream);
+  const chunks = [];
+  rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  rec.onstop = () => {
+    workletNode.disconnect(dest);
+    const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `sk-sdsv-loop-${state.bpm}bpm.webm`;
+    a.click();
+    showToast('Loop audio exported!');
+  };
+  rec.start();
+  let t = 0;
+  for (let s = 0; s < state.steps; s++) {
+    const bank = state.banks[state.activeBank];
+    for (const mod of MODULES) {
+      if (bank.tracks[mod.id][s] && isModuleAudible(mod.id)) {
+        const vel = bank.acc[s] ? 1.0 : 0.78;
+        triggerModule(mod, vel, mod.id === 'sy' ? bank.syNotes[s] : null, t);
+      }
+    }
+    t += stepDurationSec(s);
+  }
+  setTimeout(() => rec.stop(), (t + 0.6) * 1000);
+}
+
+// CIRCUIT BEND & UNDO
+function bendKit() {
+  state.undoBendSnapshot = {
+    kit: JSON.parse(JSON.stringify(state.kit)),
+    mods: { ...state.mods }
+  };
+  $('undoBendBtn').style.display = '';
+  for (const mod of MODULES) {
+    const k = state.kit[mod.id];
+    k.pitch = Math.max(20, Math.min(82, k.pitch + Math.round((Math.random() - 0.5) * 18)));
+    k.bend = +(Math.random() * 5.5 + 0.4).toFixed(2);
+    k.noiseTone = Math.round(300 + Math.random() * 7500);
+    k.sweep = Math.round(Math.random() * 4200);
+  }
+  state.mods.wobble = +(Math.random() * 24).toFixed(1);
+  state.mods.filtChop = Math.round(Math.random() * 2400);
+  state.mods.noiseStutter = +(Math.random() * 14).toFixed(1);
+  state.mods.clang = Math.round(Math.random() * 340);
+  state.mods.sampleHold = +(Math.random() * 0.35).toFixed(2);
+
+  if (workletReady) sendSkode(buildFullSkScript());
+  renderSoundKnobs();
+  renderHackKnobs();
+  showToast('Circuit bent! Click UNDO BEND to revert.');
+}
+
+// OSCILLOSCOPE
+function startScope() {
+  if (scopeTimer || !analyserNode) return;
+  const canvas = $('scopeCanvas');
+  const ctx = canvas.getContext('2d');
+  const buf = new Uint8Array(analyserNode.frequencyBinCount);
+  const draw = () => {
+    analyserNode.getByteTimeDomainData(buf);
+    ctx.fillStyle = '#0d0f12';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    const slice = canvas.width / buf.length;
+    for (let i = 0; i < buf.length; i++) {
+      const y = (buf[i] / 128) * (canvas.height / 2);
+      if (i === 0) ctx.moveTo(0, y);
+      else ctx.lineTo(i * slice, y);
+    }
+    ctx.stroke();
+    scopeTimer = requestAnimationFrame(draw);
+  };
+  scopeTimer = requestAnimationFrame(draw);
+}
+
+// SHARE HASH
+function encodeShareHash() {
+  const payload = {
+    v: 1,
+    bpm: state.bpm,
+    steps: state.steps,
+    swing: state.swing,
+    kit: state.kit,
+    mods: state.mods,
+    banks: state.banks.map(encodeBank)
+  };
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  location.hash = `p=${b64}`;
+  navigator.clipboard?.writeText(location.href).catch(() => {});
+  showToast('Pattern & kit link copied to clipboard!');
+}
+
+function tryLoadFromHash() {
+  if (!location.hash.startsWith('#p=')) return false;
+  try {
+    const raw = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3)))));
+    state.bpm = raw.bpm || 122;
+    state.steps = raw.steps || 16;
+    state.swing = raw.swing || 54;
+    if (raw.kit) state.kit = raw.kit;
+    if (raw.mods) state.mods = { ...DEFAULT_MODS, ...raw.mods };
+    if (Array.isArray(raw.banks)) state.banks = raw.banks.map(decodeBank);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// WEBMIDI SETUP
+function initWebMidi() {
+  if (!navigator.requestMIDIAccess) return;
+  navigator.requestMIDIAccess().then((access) => {
+    const sel = $('midiOutSelect');
+    const refreshOutputs = () => {
+      sel.innerHTML = '<option value="">Off</option>';
+      for (const out of access.outputs.values()) {
+        const opt = document.createElement('option');
+        opt.value = out.id;
+        opt.textContent = out.name || out.id;
+        sel.appendChild(opt);
+      }
+      if (state.midiOutId) sel.value = state.midiOutId;
+    };
+    refreshOutputs();
+    access.onstatechange = refreshOutputs;
+    sel.onchange = () => {
+      state.midiOutId = sel.value;
+      state.midiOutPort = sel.value ? access.outputs.get(sel.value) : null;
+    };
+    for (const inp of access.inputs.values()) {
+      inp.onmidimessage = async (msg) => {
+        const [status, note, vel] = msg.data;
+        if ((status & 0xf0) === 0x90 && vel > 0) {
+          await ensureEngine();
+          const mod = MODULES.find(m => m.midiNoteOut === note) || MODULES[0];
+          triggerModule(mod, vel / 127, mod.id === 'sy' ? note : null, 0);
+        }
+      };
+    }
+  }).catch(() => {});
+}
+
+// BIND EVENTS & INIT
+function bindEvents() {
+  $('startStopBtn').onclick = togglePlay;
+  $('recBtn').onclick = () => {
+    state.recording = !state.recording;
+    $('recBtn').classList.toggle('active', state.recording);
+  };
+
+  $('tempoSlider').oninput = (e) => {
+    state.bpm = Number(e.target.value);
+    $('tempoVal').textContent = String(state.bpm);
+    if (workletReady) sendSkode(`tempo ${state.bpm}`);
+  };
+  $('stepsSelect').onchange = (e) => {
+    state.steps = Number(e.target.value);
+    if (currentStep >= state.steps) currentStep = 0;
+    renderGrid();
+  };
+  $('shuffleSelect').onchange = (e) => { state.swing = Number(e.target.value); };
+  $('accentSlider').oninput = (e) => {
+    state.accentGain = Number(e.target.value);
+    $('accentVal').textContent = `+${state.accentGain.toFixed(1)}`;
+  };
+  $('masterSlider').oninput = (e) => {
+    state.masterDb = Number(e.target.value);
+    $('masterVal').textContent = `${state.masterDb.toFixed(1)} dB`;
+    if (workletReady) sendSkode(`master ${state.masterDb.toFixed(1)}`);
+  };
+
+  document.querySelectorAll('#bankGroup .btn-bank').forEach(btn => {
+    btn.onclick = () => {
+      state.activeBank = Number(btn.dataset.bank);
+      updateBankButtons();
+      renderGrid();
+      renderStepKeys();
+    };
+  });
+  $('chainBtn').onclick = () => {
+    state.chainMode = !state.chainMode;
+    $('chainBtn').classList.toggle('active', state.chainMode);
+  };
+
+  $('presetSelect').onchange = (e) => {
+    const [kind, idxStr] = e.target.value.split(':');
+    const idx = Number(idxStr);
+    if (kind === 'factory') {
+      $('delPatBtn').style.display = 'none';
+      applyPresetData(PRESETS[idx]);
+    } else {
+      const list = getUserPatterns();
+      if (list[idx]) {
+        $('delPatBtn').style.display = '';
+        applyPresetData(list[idx]);
+      }
+    }
+  };
+
+  $('lockKitBtn').onclick = () => {
+    state.lockKit = !state.lockKit;
+    $('lockKitBtn').classList.toggle('active-amber', state.lockKit);
+  };
+
+  $('savePatBtn').onclick = () => {
+    const name = prompt('Pattern name:', `Custom SDS-V ${new Date().toLocaleTimeString()}`);
+    if (!name) return;
+    const list = getUserPatterns();
+    list.push({
+      name,
+      bpm: state.bpm,
+      swing: state.swing,
+      steps: state.steps,
+      kit: JSON.parse(JSON.stringify(state.kit)),
+      mods: { ...state.mods },
+      a1: encodeBank(state.banks[0]),
+      a2: encodeBank(state.banks[1]),
+      a3: encodeBank(state.banks[2]),
+      a4: encodeBank(state.banks[3])
+    });
+    saveUserPatterns(list);
+    populatePresets();
+    $('presetSelect').value = `user:${list.length - 1}`;
+    $('delPatBtn').style.display = '';
+    showToast(`Saved "${name}"`);
+  };
+
+  $('delPatBtn').onclick = () => {
+    const [kind, idxStr] = $('presetSelect').value.split(':');
+    if (kind !== 'user') return;
+    const list = getUserPatterns();
+    list.splice(Number(idxStr), 1);
+    saveUserPatterns(list);
+    populatePresets();
+    $('delPatBtn').style.display = 'none';
+    showToast('Deleted user pattern');
+  };
+
+  $('shareBtn').onclick = encodeShareHash;
+  $('exportSkBtn').onclick = exportSkFile;
+  $('exportWavBtn').onclick = exportWavFile;
+
+  $('clearBtn').onclick = () => {
+    state.undoClearSnapshot = JSON.parse(JSON.stringify(state.banks[state.activeBank]));
+    state.banks[state.activeBank] = createBlankBank();
+    $('undoClearBtn').style.display = '';
+    renderGrid();
+    renderStepKeys();
+    showToast('Bank cleared (UNDO available)');
+  };
+  $('undoClearBtn').onclick = () => {
+    if (!state.undoClearSnapshot) return;
+    state.banks[state.activeBank] = state.undoClearSnapshot;
+    state.undoClearSnapshot = null;
+    $('undoClearBtn').style.display = 'none';
+    renderGrid();
+    renderStepKeys();
+    showToast('Bank restored');
+  };
+
+  $('fillBtn').onclick = () => {
+    const bank = state.banks[state.activeBank];
+    for (let s = 0; s < state.steps; s++) {
+      if (s % 4 === 0) bank.tracks.bd[s] = true;
+      if (s % 8 === 4) bank.tracks.sd[s] = true;
+      if (s % 2 === 0) bank.tracks.cy[s] = true;
+    }
+    renderGrid();
+    renderStepKeys();
+  };
+
+  // Drawers
+  $('soundToggleBtn').onclick = () => {
+    const open = $('soundDrawer').hidden;
+    $('soundDrawer').hidden = !open;
+    $('soundToggleBtn').setAttribute('aria-expanded', String(open));
+    $('soundToggleBtn').textContent = open ? 'SOUND ▾' : 'SOUND ▸';
+  };
+  $('mixerToggleBtn').onclick = () => {
+    const open = $('mixerDrawer').hidden;
+    $('mixerDrawer').hidden = !open;
+    $('mixerToggleBtn').setAttribute('aria-expanded', String(open));
+    $('mixerToggleBtn').textContent = open ? 'MIXER ▾' : 'MIXER ▸';
+  };
+  $('hackToggleBar').onclick = () => {
+    const open = $('hackDrawer').hidden;
+    $('hackDrawer').hidden = !open;
+    $('hackToggleBtn').setAttribute('aria-expanded', String(open));
+    $('hackToggleBtn').textContent = open ? 'HACK / CIRCUIT BEND ▾' : 'HACK / CIRCUIT BEND ▸';
+  };
+
+  // Pad & Voice actions
+  $('triggerPadBtn').onclick = async () => {
+    await ensureEngine();
+    const mod = MODULES[state.selectedMod];
+    $('triggerPadBtn').classList.add('hit');
+    setTimeout(() => $('triggerPadBtn').classList.remove('hit'), 90);
+    triggerModule(mod, 0.95, mod.id === 'sy' ? state.kit.sy.pitch : null, 0);
+    if (state.recording && state.playing && state.playStep >= 0) {
+      state.banks[state.activeBank].tracks[mod.id][state.playStep] = true;
+      renderGrid();
+      renderStepKeys();
+    }
+  };
+  $('muteBtn').onclick = () => toggleMute(MODULES[state.selectedMod].id);
+  $('soloBtn').onclick = () => toggleSolo(MODULES[state.selectedMod].id);
+  $('clearRowBtn').onclick = () => {
+    const mod = MODULES[state.selectedMod];
+    state.banks[state.activeBank].tracks[mod.id].fill(false);
+    if (mod.id === 'sy') state.banks[state.activeBank].syNotes.fill(null);
+    renderGrid();
+    renderStepKeys();
+  };
+  $('fill18Btn').onclick = () => {
+    const mod = MODULES[state.selectedMod];
+    for (let s = 0; s < state.steps; s++) state.banks[state.activeBank].tracks[mod.id][s] = s % 2 === 0;
+    renderGrid();
+    renderStepKeys();
+  };
+  $('fill116Btn').onclick = () => {
+    const mod = MODULES[state.selectedMod];
+    for (let s = 0; s < state.steps; s++) state.banks[state.activeBank].tracks[mod.id][s] = true;
+    renderGrid();
+    renderStepKeys();
+  };
+  $('euclidBtn').onclick = () => {
+    const mod = MODULES[state.selectedMod];
+    const k = 5;
+    const n = state.steps;
+    const arr = state.banks[state.activeBank].tracks[mod.id];
+    for (let i = 0; i < n; i++) arr[i] = ((i * k) % n) < k;
+    renderGrid();
+    renderStepKeys();
+  };
+
+  $('flamModeBtn').onclick = () => {
+    state.flamMode = !state.flamMode;
+    $('flamModeBtn').classList.toggle('active', state.flamMode);
+  };
+  $('syScaleSelect').onchange = (e) => { state.syScale = e.target.value; };
+
+  // Hack actions
+  $('reverbTypeSelect').onchange = (e) => {
+    state.mods.reverbType = Number(e.target.value);
+    if (workletReady) sendSkode(`reverb_type ${state.mods.reverbType}`);
+  };
+  $('midiChSelect').onchange = (e) => { state.midiCh = Number(e.target.value); };
+  $('bendKitBtn').onclick = bendKit;
+  $('undoBendBtn').onclick = () => {
+    if (!state.undoBendSnapshot) return;
+    state.kit = state.undoBendSnapshot.kit;
+    state.mods = state.undoBendSnapshot.mods;
+    state.undoBendSnapshot = null;
+    $('undoBendBtn').style.display = 'none';
+    if (workletReady) sendSkode(buildFullSkScript());
+    renderSoundKnobs();
+    renderHackKnobs();
+    showToast('Bend undone');
+  };
+  $('resetModsBtn').onclick = () => {
+    state.mods = { ...DEFAULT_MODS };
+    $('reverbTypeSelect').value = String(state.mods.reverbType);
+    if (workletReady) sendSkode(buildFullSkScript());
+    renderHackKnobs();
+    showToast('Circuit mods reset');
+  };
+  $('factoryResetBtn').onclick = () => {
+    state.kit = defaultKit();
+    state.mods = { ...DEFAULT_MODS };
+    if (workletReady) sendSkode(buildFullSkScript());
+    renderSoundKnobs();
+    renderMixer();
+    renderHackKnobs();
+    showToast('Factory SDS-V kit restored');
+  };
+
+  // Osko REPL
+  $('oskoReplBtn').onclick = async () => {
+    await ensureEngine();
+    $('replModal').hidden = false;
+    $('replInput').focus();
+  };
+  $('replCloseBtn').onclick = () => { $('replModal').hidden = true; };
+  $('replClearBtn').onclick = () => { $('replOutput').textContent = ''; };
+  $('replVoicesBtn').onclick = () => {
+    appendRepl('--- SDS-V VOICE MAP ---');
+    MODULES.forEach(m => {
+      const vs = [m.vTone, m.vNoise, m.vClick].filter(v => v >= 0).join(', ');
+      appendRepl(`${m.code} (${m.name}): voices [${vs}]  pitch=${midiToName(state.kit[m.id].pitch)}`);
+    });
+    appendRepl('v20: CLANG_MOD (silent FM modulator)');
+  };
+  $('replPrintKitBtn').onclick = () => {
+    appendRepl('--- CURRENT KIT PARAMETERS ---');
+    appendRepl(JSON.stringify(state.kit, null, 2));
+  };
+  $('replDumpSkBtn').onclick = () => {
+    appendRepl('--- SKODE (.SK) DUMP ---');
+    appendRepl(buildFullSkScript());
+  };
+  $('replForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const cmd = $('replInput').value.trim();
+    if (!cmd) return;
+    $('replInput').value = '';
+    appendRepl(`sk3> ${cmd}`);
+    await ensureEngine();
+    workletNode.port.postMessage({ type: 'ui_cmd', text: cmd });
+  };
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key === 't' || e.key === 'T') {
+      $('triggerPadBtn').click();
+    }
+  });
+}
+
+// BOOTSTRAP
+(function init() {
+  $('versionBadge').textContent = `sk3 7.4.2 • SK-SDSV v${SK_SDSV_VERSION}`;
+  populatePresets();
+  bindEvents();
+  if (!tryLoadFromHash()) {
+    applyPresetData(PRESETS[0]);
+  } else {
+    $('tempoSlider').value = state.bpm;
+    $('tempoVal').textContent = String(state.bpm);
+    $('stepsSelect').value = String(state.steps);
+    $('shuffleSelect').value = String(state.swing);
+    renderSoundKnobs();
+    renderMixer();
+    renderHackKnobs();
+    renderGrid();
+    renderStepKeys();
+  }
+  renderModuleTabs();
+  renderVoiceHeader();
+  initWebMidi();
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+})();

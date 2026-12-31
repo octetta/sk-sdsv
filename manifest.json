@@ -1,0 +1,26 @@
+{
+  "name": "SK-SDSV — Simmons SDS-V Drum Synthesizer",
+  "short_name": "SK-SDSV",
+  "description": "Experimental Simmons SDS-V drum synthesizer, hexagonal step sequencer, and circuit-bend rack powered by sk3 WASM.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#16181c",
+  "theme_color": "#b91c1c",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
