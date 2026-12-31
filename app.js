@@ -1396,6 +1396,7 @@ function renderGrid() {
         if (mod.id === 'sy') {
           cell.classList.add('sy-on');
           if (isOn === 2) cell.classList.add('inst-acc');
+          if (bank.acc[s]) cell.classList.add('accented');
           const nName = midiToName(bank.syNotes[s] ?? state.kit.sy.pitch);
           if (nName.includes('#')) cell.classList.add('sy-sharp');
           cell.textContent = nName;
@@ -1466,7 +1467,12 @@ function renderStepKeys() {
     const key = document.createElement('button');
     key.type = 'button';
     key.className = `step-key group-${Math.floor(s / 4) + 1}`;
-    if (bank.tracks[mod.id][s]) key.classList.add('on');
+    const st = bank.tracks[mod.id][s];
+    if (st) {
+      key.classList.add('on');
+      if (st === 2) key.classList.add('inst-acc');
+      if (mod.id !== 'sy' && bank.flam[s]) key.classList.add('flammed');
+    }
     key.dataset.stepKey = s;
 
     const led = document.createElement('span');

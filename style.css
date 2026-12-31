@@ -692,7 +692,8 @@ html, body {
   background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
   border-color: #7f1d1d;
 }
-.step-cell.on.accented {
+.step-cell.on.accented,
+.step-cell.sy-on.accented {
   box-shadow: inset 0 0 0 2px #f8fafc;
 }
 .step-cell.on.inst-acc {
@@ -708,8 +709,19 @@ html, body {
 .step-cell.sy-on.inst-acc {
   box-shadow: inset 0 0 0 2px #7dd3fc;
 }
-.step-cell.on.accented.inst-acc {
+.step-cell.on.accented.inst-acc,
+.step-cell.sy-on.accented.inst-acc {
   box-shadow: inset 0 0 0 2px #f8fafc;
+}
+.step-key.inst-acc {
+  border-color: #0284c7;
+  box-shadow: inset 0 0 0 1.5px #38bdf8;
+}
+.step-key.flammed::after {
+  content: "F";
+  font-size: 8px;
+  color: #b45309;
+  line-height: 1;
 }
 .step-cell.on.flammed::after {
   content: "F";
