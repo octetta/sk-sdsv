@@ -1308,15 +1308,14 @@ function renderHexPads() {
 
       if (state.recording && state.playing && state.playStep >= 0) {
         const bank = state.banks[state.activeBank];
-        bank.tracks[mod.id][state.playStep] = true;
-        if (vel > 0.98) bank.acc[state.playStep] = true;
+        bank.tracks[mod.id][state.playStep] = 1;
+        if (vel > 0.98) bank.tracks[mod.id][state.playStep] = 2;
         if (mod.id === 'sy' && bank.syNotes[state.playStep] === null) {
           bank.syNotes[state.playStep] = state.kit.sy.pitch;
         }
         renderGrid();
         renderStepKeys();
       }
-      if (state.selectedMod !== idx) selectModule(idx, false);
     });
 
     grid.appendChild(pad);
@@ -2323,7 +2322,6 @@ function bindEvents() {
       const mod = MODULES[idx];
       if (mod) {
         await ensureEngine();
-        selectModule(idx, false);
         triggerModule(mod, 0.92, mod.id === 'sy' ? state.kit.sy.pitch : null, 0);
         if (state.recording && state.playing && state.playStep >= 0) {
           state.banks[state.activeBank].tracks[mod.id][state.playStep] = 1;
