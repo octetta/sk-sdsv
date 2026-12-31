@@ -2362,7 +2362,7 @@ function bindEvents() {
     $('replInput').value = '';
     appendRepl(`sk3> ${cmd}`);
     await ensureEngine();
-    workletNode.port.postMessage({ type: 'ui_cmd', text: cmd });
+    workletNode.port.postMessage({ type: 'cmd', text: cmd });
   };
 
   // Keyboard shortcuts
