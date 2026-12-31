@@ -676,7 +676,7 @@ function modConfigLines(mod, params, kitPitch = 0) {
       `voice ${mod.vTone} vt "${mod.code}_CYM"`,
       `voice ${mod.vNoise} wave 1 midi_note ${pitch} freq_ratio 1.47 amp ${(params.noiseLvl - 4).toFixed(1)} ` +
       `filter_mode 2,1 filter_freq 5400 filter_res 2.2 ` +
-      `${metalEnv} pan ${params.pan.toFixed(2)} bc6`,
+      `${metalEnv} env 2 0.001 ${pDec.toFixed(3)} 0 0.02 pitch_env_depth ${params.bend.toFixed(2)} pan ${params.pan.toFixed(2)} bc6`,
       `voice ${mod.vNoise} vt "${mod.code}_METAL"`,
       `voice ${mod.vClick} wave 6 amp ${revClick.toFixed(1)} ` +
       `filter_mode 1,1 filter_freq ${mod.clickFreq} filter_res ${mod.clickRes} env 0 0.0005 0.006 0 0.002 ` +
@@ -1011,7 +1011,8 @@ function syncModuleParam(mod, key, val) {
     const target = mod.id === 'cy' ? mod.vNoise : mod.vTone;
     sendSkode(`voice ${target} midi_note ${p}`);
   } else if (key === 'bend') {
-    sendSkode(`voice ${mod.vTone} pitch_env_depth ${val.toFixed(2)}`);
+    const target = mod.id === 'cy' ? mod.vNoise : mod.vTone;
+    sendSkode(`voice ${target} pitch_env_depth ${val.toFixed(2)}`);
   } else if (key === 'decay') {
     if (mod.id === 'cy') {
       sendSkode(modConfigLines(mod, state.kit.cy, state.mods.kitPitch).join('\n'));
