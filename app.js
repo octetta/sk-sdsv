@@ -941,7 +941,7 @@ function buildFullSkScript() {
     `V ${state.masterDb.toFixed(1)}`
   ];
   for (let v = 0; v <= 23; v++) {
-    lines.push(`voice ${v} detune 0 freq_ratio 1 pitch_env_depth 0 filter_mode 0,0 filter_env_depth 0 freq_mod_mode 0 pan 0 chorus 0 reverb 0 lfo PITCH 0 0 SIN lfo FILT 0 0 SQR lfo AMP 0 0 SQR lfo PAN 0 0 SIN`);
+    lines.push(`voice ${v} reset`);
   }
   for (const mod of MODULES) {
     lines.push(...modConfigLines(mod, state.kit[mod.id], state.mods.kitPitch));
