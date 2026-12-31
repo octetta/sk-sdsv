@@ -652,28 +652,33 @@ function modConfigLines(mod, params, kitPitch = 0) {
   }
 
   if (mod.id === 'cy') {
+    const revAtk = Math.min(0.18, Math.max(0.09, dec * 1.1));
     const cyEnv = state.cyMode === 'rev'
-      ? `env 0 ${Math.max(0.22, dec * 2.6).toFixed(3)} 0.025 0 0.02 env 1 ${Math.max(0.22, dec * 2.6).toFixed(3)} 0.020 0 0.02`
+      ? `env 0 ${revAtk.toFixed(3)} 0.015 0 0.015 env 1 ${revAtk.toFixed(3)} 0.015 0 0.015`
       : state.cyMode === 'crash'
         ? `env 0 0.002 ${Math.max(0.55, dec * 4.5).toFixed(3)} 0 0.050 env 1 0.002 ${Math.max(0.25, fDec * 4.0).toFixed(3)} 0 0.04`
         : `env 0 0.001 ${dec.toFixed(3)} 0 0.018 env 1 0.001 ${fDec.toFixed(3)} 0 0.015`;
     const metalEnv = state.cyMode === 'rev'
-      ? `env 0 ${Math.max(0.20, dec * 2.4).toFixed(3)} 0.025 0 0.02`
+      ? `env 0 ${revAtk.toFixed(3)} 0.015 0 0.015`
       : state.cyMode === 'crash'
         ? `env 0 0.002 ${Math.max(0.40, nDec * 4.0).toFixed(3)} 0 0.04`
         : `env 0 0.001 ${nDec.toFixed(3)} 0 0.015`;
+    const cyFilt = state.cyMode === 'rev'
+      ? `filter_mode 1,1 filter_freq ${Math.min(5800, Math.round(params.noiseTone))} filter_res 2.4 filter_env_depth ${Math.max(2400, Math.round(params.sweep))}`
+      : `filter_mode 2,1 filter_freq ${Math.round(params.noiseTone)} filter_res ${mod.noiseRes} filter_env_depth ${Math.round(params.sweep)}`;
+    const revFm = state.cyMode === 'rev' ? ` freq_mod_mode 2 freq_mod ${mod.vNoise},320,0` : '';
+    const revClick = state.cyMode === 'rev' ? -36 : params.clickLvl;
     lines.push(
-      `voice ${mod.vTone} wave 6 amp ${params.toneLvl.toFixed(1)} ` +
-      `filter_mode 2,1 filter_freq ${Math.round(params.noiseTone)} filter_res ${mod.noiseRes} filter_env_depth ${Math.round(params.sweep)} ` +
-      `${cyEnv} ` +
+      `voice ${mod.vTone} wave 6 amp ${params.toneLvl.toFixed(1)} ${cyFilt} ` +
+      `${cyEnv}${revFm} ` +
       `pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)} bc6 ` +
       `voice_link_gate ${mod.vNoise},${mod.vClick} voice_link_sync ${mod.vNoise},${mod.vClick}`,
       `voice ${mod.vTone} vt "${mod.code}_CYM"`,
-      `voice ${mod.vNoise} wave 1 midi_note ${pitch} amp ${(params.noiseLvl - 6).toFixed(1)} ` +
-      `filter_mode 2,1 filter_freq 6200 filter_res 2.0 ` +
+      `voice ${mod.vNoise} wave 1 midi_note ${pitch} freq_ratio 1.47 amp ${(params.noiseLvl - 4).toFixed(1)} ` +
+      `filter_mode 2,1 filter_freq 5400 filter_res 2.2 ` +
       `${metalEnv} pan ${params.pan.toFixed(2)} bc6`,
       `voice ${mod.vNoise} vt "${mod.code}_METAL"`,
-      `voice ${mod.vClick} wave 6 amp ${params.clickLvl.toFixed(1)} ` +
+      `voice ${mod.vClick} wave 6 amp ${revClick.toFixed(1)} ` +
       `filter_mode 1,1 filter_freq ${mod.clickFreq} filter_res ${mod.clickRes} env 0 0.0005 0.006 0 0.002 ` +
       `pan ${params.pan.toFixed(2)}`,
       `voice ${mod.vClick} vt "${mod.code}_CLICK"`
