@@ -743,7 +743,7 @@ async function ensureEngine() {
     audioCtx = new AC({ latencyHint: 'interactive' });
     await audioCtx.audioWorklet.addModule('skred_worklet_processor.js');
 
-    workletNode = new AudioWorkletNode(audioCtx, 'skred-processor', {
+    workletNode = new AudioWorkletNode(audioCtx, 'skred-worklet-processor', {
       numberOfInputs: 0,
       numberOfOutputs: 1,
       outputChannelCount: [2]
