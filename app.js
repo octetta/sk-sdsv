@@ -154,7 +154,7 @@ const PRESETS = [
   {
     group: 'Classic New Wave & 80s Pop',
     name: '02: Sheffield Electro / League (118)',
-    bpm: 118, swing: 50, steps: 16,
+    bpm: 118, swing: 50, steps: 16, syActive: true,
     kit: { bd: { decay: 0.35, bend: 1.45 }, sd: { noiseLvl: -6, decay: 0.28 } },
     a1: {
       acc: 'x.......x.......',
@@ -226,7 +226,7 @@ const PRESETS = [
   {
     group: 'Classic New Wave & 80s Pop',
     name: '04: Synth-Pop Radio Hook (124)',
-    bpm: 124, swing: 50, steps: 16,
+    bpm: 124, swing: 50, steps: 16, syActive: true,
     a1: {
       acc: 'x...x...x...x...',
       bd:  'x...x...x...x...',
@@ -251,7 +251,7 @@ const PRESETS = [
   {
     group: 'Italo, Hi-NRG & Electro-Funk',
     name: '05: Italo Laser Toms (126)',
-    bpm: 126, swing: 50, steps: 16,
+    bpm: 126, swing: 50, steps: 16, syActive: true,
     kit: { bd: { bend: 1.85, pitch: 35 }, ht: { bend: 1.25 }, mt: { bend: 1.25 }, lt: { bend: 1.25 } },
     a1: {
       acc: 'x...x...x...x...',
@@ -277,7 +277,7 @@ const PRESETS = [
   {
     group: 'Italo, Hi-NRG & Electro-Funk',
     name: '06: Planet Simmons Electro (125)',
-    bpm: 125, swing: 54, steps: 16,
+    bpm: 125, swing: 54, steps: 16, syActive: true,
     kit: { sd: { noiseTone: 4600, decay: 0.30 }, bd: { decay: 0.55, pitch: 31 } },
     a1: {
       acc: 'x.....x...x.....',
@@ -374,7 +374,7 @@ const PRESETS = [
   {
     group: 'Industrial, EBM & Darkwave',
     name: '11: EBM Body Hammer (130)',
-    bpm: 130, swing: 50, steps: 16,
+    bpm: 130, swing: 50, steps: 16, syActive: true,
     mods: { clang: 120, bitCrush: 15 },
     kit: { bd: { pitch: 31, bend: 1.5 }, sd: { noiseTone: 2900, decay: 0.22 } },
     a1: {
@@ -434,7 +434,7 @@ const PRESETS = [
   {
     group: 'Experimental & Circuit-Bent',
     name: '14: Wobble & Noise Stutter (124)',
-    bpm: 124, swing: 58, steps: 16,
+    bpm: 124, swing: 58, steps: 16, syActive: true,
     mods: { wobble: 12, filtChop: 1800, noiseStutter: 16 },
     a1: {
       acc: 'x...x...x...x...',
@@ -1564,6 +1564,8 @@ function applyPresetData(p) {
     state.mods = { ...DEFAULT_MODS, ...(p.mods || {}) };
     $('reverbTypeSelect').value = String(state.mods.reverbType);
     $('lfoSyncSelect').value = state.mods.lfoSync || 'free';
+    state.mutes.sy = !p.syActive;
+    if (state.mutes.sy) state.solos.sy = false;
   }
 
   state.banks[0] = decodeBank(p.a1);
@@ -1572,6 +1574,8 @@ function applyPresetData(p) {
   state.banks[3] = decodeBank(p.a4 || p.a1);
 
   if (workletReady) sendSkode(buildFullSkScript());
+  renderModuleTabs();
+  renderVoiceHeader();
   renderSoundKnobs();
   renderMixer();
   renderHackKnobs();
