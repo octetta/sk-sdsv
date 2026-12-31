@@ -315,6 +315,17 @@ html, body {
   padding-bottom: 7px;
   border-bottom: 1px solid #353b47;
 }
+.sound-module-tabs .mod-tab {
+  background: #2d323d;
+  color: #cbd5e1;
+  border-color: #454c5a;
+  border-bottom-color: #16191f;
+}
+.sound-module-tabs .mod-tab.active {
+  background: var(--simmons-red);
+  color: #fff;
+  border-color: var(--simmons-red-bright);
+}
 .module-bar-right {
   display: flex;
   align-items: center;
