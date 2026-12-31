@@ -742,11 +742,17 @@ async function ensureEngine() {
     const AC = window.AudioContext || window.webkitAudioContext;
     audioCtx = new AC({ latencyHint: 'interactive' });
     await audioCtx.audioWorklet.addModule('skred_worklet_processor.js');
+    const wasmResp = await fetch('skred_worklet_engine.wasm');
+    const wasmBinary = await wasmResp.arrayBuffer();
 
     workletNode = new AudioWorkletNode(audioCtx, 'skred-worklet-processor', {
       numberOfInputs: 0,
       numberOfOutputs: 1,
-      outputChannelCount: [2]
+      outputChannelCount: [2],
+      processorOptions: {
+        wasmBinary,
+        sampleRate: audioCtx.sampleRate
+      }
     });
     analyserNode = audioCtx.createAnalyser();
     analyserNode.fftSize = 256;
@@ -769,7 +775,6 @@ async function ensureEngine() {
           appendRepl(msg.line);
         }
       };
-      workletNode.port.postMessage({ type: 'init' });
     });
 
     sendSkode(buildFullSkScript());
