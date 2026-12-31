@@ -2,6 +2,8 @@ VERSION := $(shell cat VERSION 2>/dev/null || echo 0.9.0)
 ZIP := sk-sdsv-itch.zip
 PORT ?= 8080
 HTTPS_PORT ?= 8443
+SK3_DIR ?= $(HOME)/book/sk3
+SK3_WASM_DIR ?= $(SK3_DIR)/build_wasm
 
 ITCH_FILES := \
 	index.html \
@@ -29,7 +31,7 @@ help:
 	@echo "  make check        Verify JS syntax and required assets"
 	@echo "  make serve        Serve locally over HTTP on port $(PORT)"
 	@echo "  make serve-https  Serve locally over self-signed HTTPS on port $(HTTPS_PORT)"
-	@echo "  make sync-wasm    Copy skred_worklet_* from ../sk909"
+	@echo "  make sync-wasm    Copy skred_worklet_* from $(SK3_WASM_DIR) (override SK3_DIR)"
 	@echo "  make version      Print current VERSION"
 	@echo "  make clean        Remove $(ZIP)"
 
@@ -61,8 +63,9 @@ serve-https:
 	srv.serve_forever()"
 
 sync-wasm:
-	@cp ../sk909/skred_worklet_engine.js ../sk909/skred_worklet_engine.wasm ../sk909/skred_worklet_processor.js .
-	@echo "Synced skred_worklet_* from ../sk909"
+	@test -f "$(SK3_WASM_DIR)/skred_worklet_engine.wasm" || { echo "Missing $(SK3_WASM_DIR)/skred_worklet_engine.wasm (set SK3_DIR=/path/to/sk3)"; exit 1; }
+	@cp "$(SK3_WASM_DIR)/skred_worklet_engine.js" "$(SK3_WASM_DIR)/skred_worklet_engine.wasm" "$(SK3_WASM_DIR)/skred_worklet_processor.js" .
+	@echo "Synced skred_worklet_* from $(SK3_WASM_DIR)"
 
 clean:
 	@rm -f $(ZIP)
