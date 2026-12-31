@@ -2117,13 +2117,66 @@ function bindEvents() {
     renderStepKeys();
   };
 
-  // Drawers
+  // Drawers & UI preferences
+  const UI_PREFS_KEY = 'sk-sdsv-ui-prefs-v1';
   let padOnly = false;
+  const saveUiPrefs = () => {
+    try {
+      localStorage.setItem(UI_PREFS_KEY, JSON.stringify({
+        padsOpen: !$('padsDrawer').hidden,
+        padOnly,
+        soundOpen: !$('soundDrawer').hidden,
+        mixerOpen: !$('mixerDrawer').hidden,
+        hackOpen: !$('hackDrawer').hidden,
+        lockKit: state.lockKit,
+        selectedMod: state.selectedMod
+      }));
+    } catch (_) {}
+  };
+  const applyUiPrefs = (prefs) => {
+    const p = prefs || {};
+    const pOpen = !!p.padsOpen;
+    $('padsDrawer').hidden = !pOpen;
+    $('padsToggleBtn').setAttribute('aria-expanded', String(pOpen));
+    $('padsToggleBtn').textContent = pOpen ? 'PADS ▾' : 'PADS ▸';
+
+    padOnly = pOpen && !!p.padOnly;
+    $('padOnlyBtn').classList.toggle('active', padOnly);
+    document.querySelector('.sequencer-deck').hidden = padOnly;
+    document.querySelector('.step-keys-deck').hidden = padOnly;
+
+    const sOpen = !!p.soundOpen;
+    $('soundDrawer').hidden = !sOpen;
+    $('soundToggleBtn').setAttribute('aria-expanded', String(sOpen));
+    $('soundToggleBtn').textContent = sOpen ? 'SOUND ▾' : 'SOUND ▸';
+
+    const mOpen = !!p.mixerOpen;
+    $('mixerDrawer').hidden = !mOpen;
+    $('mixerToggleBtn').setAttribute('aria-expanded', String(mOpen));
+    $('mixerToggleBtn').textContent = mOpen ? 'MIXER ▾' : 'MIXER ▸';
+
+    const hOpen = !!p.hackOpen;
+    $('hackDrawer').hidden = !hOpen;
+    $('hackToggleBtn').setAttribute('aria-expanded', String(hOpen));
+    $('hackToggleBtn').textContent = hOpen ? 'HACK / CIRCUIT BEND ▾' : 'HACK / CIRCUIT BEND ▸';
+
+    state.lockKit = !!p.lockKit;
+    $('lockKitBtn').classList.toggle('active-amber', state.lockKit);
+    if (Number.isInteger(p.selectedMod) && p.selectedMod >= 0 && p.selectedMod < MODULES.length) {
+      selectModule(p.selectedMod, true);
+    }
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(UI_PREFS_KEY) || 'null');
+    if (saved) applyUiPrefs(saved);
+  } catch (_) {}
+
   const setPadOnly = (on) => {
     padOnly = on;
     $('padOnlyBtn').classList.toggle('active', padOnly);
     document.querySelector('.sequencer-deck').hidden = padOnly;
     document.querySelector('.step-keys-deck').hidden = padOnly;
+    saveUiPrefs();
   };
   $('padOnlyBtn').onclick = () => setPadOnly(!padOnly);
 
@@ -2133,24 +2186,33 @@ function bindEvents() {
     $('padsToggleBtn').setAttribute('aria-expanded', String(open));
     $('padsToggleBtn').textContent = open ? 'PADS ▾' : 'PADS ▸';
     if (!open && padOnly) setPadOnly(false);
+    saveUiPrefs();
   };
   $('soundToggleBtn').onclick = () => {
     const open = $('soundDrawer').hidden;
     $('soundDrawer').hidden = !open;
     $('soundToggleBtn').setAttribute('aria-expanded', String(open));
     $('soundToggleBtn').textContent = open ? 'SOUND ▾' : 'SOUND ▸';
+    saveUiPrefs();
   };
   $('mixerToggleBtn').onclick = () => {
     const open = $('mixerDrawer').hidden;
     $('mixerDrawer').hidden = !open;
     $('mixerToggleBtn').setAttribute('aria-expanded', String(open));
     $('mixerToggleBtn').textContent = open ? 'MIXER ▾' : 'MIXER ▸';
+    saveUiPrefs();
   };
   $('hackToggleBar').onclick = () => {
     const open = $('hackDrawer').hidden;
     $('hackDrawer').hidden = !open;
     $('hackToggleBtn').setAttribute('aria-expanded', String(open));
     $('hackToggleBtn').textContent = open ? 'HACK / CIRCUIT BEND ▾' : 'HACK / CIRCUIT BEND ▸';
+    saveUiPrefs();
+  };
+  $('resetUiBtn').onclick = () => {
+    localStorage.removeItem(UI_PREFS_KEY);
+    applyUiPrefs({ selectedMod: 0 });
+    showToast('UI layout restored to factory defaults');
   };
 
   // Pad & Voice actions
