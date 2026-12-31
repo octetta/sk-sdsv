@@ -149,9 +149,43 @@ html, body {
   white-space: nowrap;
 }
 .top-pill input[type="range"] {
-  width: 68px;
-  accent-color: var(--simmons-red-bright);
+  -webkit-appearance: none;
+  appearance: none;
+  width: 72px;
+  height: 18px;
+  background: transparent;
   cursor: pointer;
+}
+.top-pill input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b91c1c, #374151);
+  border: 1px solid #4b5563;
+}
+.top-pill input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #9ca3af, #374151);
+  border: 1.5px solid #e5e7eb;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+.top-pill input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b91c1c, #374151);
+  border: 1px solid #4b5563;
+}
+.top-pill input[type="range"]::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #9ca3af, #374151);
+  border: 1.5px solid #e5e7eb;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 .top-pill select, .preset-select, .sy-scale-select, .hack-select-pill select {
   background: #1d2129;
