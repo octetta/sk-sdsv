@@ -734,6 +734,9 @@ function buildFullSkScript() {
     `tempo ${state.bpm}`,
     `V ${state.masterDb.toFixed(1)}`
   ];
+  for (let v = 0; v <= 20; v++) {
+    lines.push(`voice ${v} l0 freq_mod_mode 0`);
+  }
   for (const mod of MODULES) {
     lines.push(...modConfigLines(mod, state.kit[mod.id], state.mods.kitPitch));
   }
@@ -988,7 +991,8 @@ function syncModuleParam(mod, key, val) {
   const kp = state.mods.kitPitch;
   if (key === 'pitch') {
     const p = Math.max(12, Math.min(108, val + kp));
-    sendSkode(`voice ${mod.vTone} midi_note ${p}`);
+    const target = mod.id === 'cy' ? mod.vNoise : mod.vTone;
+    sendSkode(`voice ${target} midi_note ${p}`);
   } else if (key === 'bend') {
     sendSkode(`voice ${mod.vTone} pitch_env_depth ${val.toFixed(2)}`);
   } else if (key === 'decay') {
@@ -1004,12 +1008,13 @@ function syncModuleParam(mod, key, val) {
   } else if (key === 'toneLvl') {
     sendSkode(`voice ${mod.vTone} amp ${val.toFixed(1)}`);
   } else if (key === 'noiseLvl' && mod.vNoise >= 0) {
-    sendSkode(`voice ${mod.vNoise} amp ${val.toFixed(1)}`);
+    const db = mod.id === 'cy' ? val - 6 : val;
+    sendSkode(`voice ${mod.vNoise} amp ${db.toFixed(1)}`);
   } else if (key === 'noiseTone') {
-    const target = mod.vNoise >= 0 ? mod.vNoise : mod.vTone;
+    const target = (mod.id === 'cy' || mod.vNoise < 0) ? mod.vTone : mod.vNoise;
     sendSkode(`voice ${target} filter_freq ${Math.round(val)}`);
   } else if (key === 'sweep') {
-    const target = mod.vNoise >= 0 ? mod.vNoise : mod.vTone;
+    const target = (mod.id === 'cy' || mod.vNoise < 0) ? mod.vTone : mod.vNoise;
     sendSkode(`voice ${target} filter_env_depth ${Math.round(val)}`);
   } else if (key === 'clickLvl' && mod.vClick >= 0) {
     sendSkode(`voice ${mod.vClick} amp ${val.toFixed(1)}`);
