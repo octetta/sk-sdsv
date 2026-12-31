@@ -2047,7 +2047,7 @@ function bindEvents() {
   };
 
   // Quick Use Card
-  $('quickHelpBtn').onclick = () => { $('helpModal').hidden = false; };
+  $('quickHelpBtn').onclick = (e) => { e.stopPropagation(); $('helpModal').hidden = false; };
   $('helpCloseBtn').onclick = () => { $('helpModal').hidden = true; };
   $('helpModal').onclick = (e) => { if (e.target === $('helpModal')) $('helpModal').hidden = true; };
 
