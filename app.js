@@ -850,9 +850,9 @@ async function ensureEngine() {
           appendRepl(`[err] ${msg.error || msg.message}`);
           reject(new Error(msg.error || 'Worklet error'));
         } else if (msg.type === 'log_lines' && Array.isArray(msg.lines)) {
-          msg.lines.forEach(l => appendRepl(l));
-        } else if (msg.type === 'log' && msg.line) {
-          appendRepl(msg.line);
+          msg.lines.forEach(l => appendRepl(typeof l === 'string' ? l : (l.text ?? JSON.stringify(l))));
+        } else if (msg.type === 'log' && (msg.text || msg.line)) {
+          appendRepl(msg.text || msg.line);
         }
       };
     });
