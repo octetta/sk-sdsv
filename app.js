@@ -931,37 +931,17 @@ function scheduleStep(stepIdx, delaySec = 0) {
   return firedIds;
 }
 
-function flashFiredPads(firedIds) {
-  if (!firedIds || !firedIds.length) return;
-  const activeId = MODULES[state.selectedMod].id;
-  if (firedIds.includes(activeId)) {
-    const tp = $('triggerPadBtn');
-    tp.classList.add('hit');
-    setTimeout(() => tp.classList.remove('hit'), 85);
-  }
-  if (!$('padsDrawer').hidden) {
-    firedIds.forEach(id => {
-      const pad = document.querySelector(`.perf-hex-pad[data-mod-id="${id}"]`);
-      if (pad) {
-        pad.classList.add('hit');
-        setTimeout(() => pad.classList.remove('hit'), 85);
-      }
-    });
-  }
-}
-
 function schedulerTick() {
   if (!state.playing || !audioCtx) return;
   while (nextStepTime < audioCtx.currentTime + 0.085) {
     const step = currentStep;
     const delaySec = Math.max(0, nextStepTime - audioCtx.currentTime);
-    const firedIds = scheduleStep(step, delaySec);
+    scheduleStep(step, delaySec);
     const visualDelayMs = delaySec * 1000;
     setTimeout(() => {
       if (!state.playing) return;
       state.playStep = step;
       updatePlayheadUI(step);
-      flashFiredPads(firedIds);
     }, visualDelayMs);
 
     nextStepTime += stepDurationSec(step);
