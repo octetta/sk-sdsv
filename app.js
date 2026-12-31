@@ -894,13 +894,17 @@ function syncedLfoHz(freeHz) {
   return freeHz;
 }
 
+let lastReverbType = -1;
 function buildModsLines() {
   const m = state.mods;
   const lines = [];
   // Silent FM metallic clang source (v20 from sdsv_mod_demo.sk)
   lines.push(`voice 20 wave 0 mute 1 amp 0 freq_ratio ${(m.clangRatio || 1.41).toFixed(2)} env 0 0.001 0.15 0 0.02`);
   lines.push('voice 20 [CLANG_MOD] vt');
-  lines.push(`reverb ${m.reverbType} 0.22 0.35 0.42`);
+  if (m.reverbType !== lastReverbType) {
+    lastReverbType = m.reverbType;
+    lines.push(`reverb ${m.reverbType} 0.22 0.35 0.42`);
+  }
   lines.push(`V ${state.masterDb.toFixed(1)}`);
 
   const filtHz = syncedLfoHz(40).toFixed(2);
@@ -937,7 +941,7 @@ function buildFullSkScript() {
     `V ${state.masterDb.toFixed(1)}`
   ];
   for (let v = 0; v <= 23; v++) {
-    lines.push(`voice ${v} l0 detune 0 freq_ratio 1 pitch_env_depth 0 filter_mode 0,0 filter_env_depth 0 freq_mod_mode 0 pan 0 chorus 0 reverb 0 lfo PITCH 0 0 SIN lfo FILT 0 0 SQR lfo AMP 0 0 SQR lfo PAN 0 0 SIN`);
+    lines.push(`voice ${v} detune 0 freq_ratio 1 pitch_env_depth 0 filter_mode 0,0 filter_env_depth 0 freq_mod_mode 0 pan 0 chorus 0 reverb 0 lfo PITCH 0 0 SIN lfo FILT 0 0 SQR lfo AMP 0 0 SQR lfo PAN 0 0 SIN`);
   }
   for (const mod of MODULES) {
     lines.push(...modConfigLines(mod, state.kit[mod.id], state.mods.kitPitch));
@@ -946,12 +950,13 @@ function buildFullSkScript() {
   return lines.join('\n');
 }
 
-function sendSkode(code) {
+function sendSkode(code, silent = false) {
   if (!workletReady || !workletNode) return;
+  const type = silent ? 'ui_cmd' : 'cmd';
   for (const raw of code.split('\n')) {
     const line = raw.trim();
     if (!line || line.startsWith('//')) continue;
-    workletNode.port.postMessage({ type: 'cmd', text: line });
+    workletNode.port.postMessage({ type, text: line });
   }
 }
 
@@ -1787,7 +1792,10 @@ function applyPresetData(p) {
   state.banks[2] = decodeBank(p.a3 || p.a2 || p.a1);
   state.banks[3] = decodeBank(p.a4 || p.a1);
 
-  if (workletReady) sendSkode(buildFullSkScript());
+  if (workletReady) {
+    if (audioCtx) nextStepTime = Math.max(nextStepTime, audioCtx.currentTime + 0.035);
+    sendSkode(buildFullSkScript(), true);
+  }
   renderModuleTabs();
   renderVoiceHeader();
   renderSoundKnobs();
@@ -1877,7 +1885,10 @@ function bendKit() {
     if (mod) bendSingleModule(mod);
   }
 
-  if (workletReady) sendSkode(buildFullSkScript());
+  if (workletReady) {
+    if (audioCtx) nextStepTime = Math.max(nextStepTime, audioCtx.currentTime + 0.035);
+    sendSkode(buildFullSkScript(), true);
+  }
   renderSoundKnobs();
   renderHackKnobs();
   showToast(`Bent (${target})! Click UNDO BEND to revert.`);
@@ -2293,7 +2304,10 @@ function bindEvents() {
     state.mods = state.undoBendSnapshot.mods;
     state.undoBendSnapshot = null;
     $('undoBendBtn').style.display = 'none';
-    if (workletReady) sendSkode(buildFullSkScript());
+    if (workletReady) {
+    if (audioCtx) nextStepTime = Math.max(nextStepTime, audioCtx.currentTime + 0.035);
+    sendSkode(buildFullSkScript(), true);
+  }
     renderSoundKnobs();
     renderHackKnobs();
     showToast('Bend undone');
@@ -2302,7 +2316,10 @@ function bindEvents() {
     state.mods = { ...DEFAULT_MODS };
     $('reverbTypeSelect').value = String(state.mods.reverbType);
     $('lfoSyncSelect').value = state.mods.lfoSync;
-    if (workletReady) sendSkode(buildFullSkScript());
+    if (workletReady) {
+    if (audioCtx) nextStepTime = Math.max(nextStepTime, audioCtx.currentTime + 0.035);
+    sendSkode(buildFullSkScript(), true);
+  }
     renderHackKnobs();
     showToast('Circuit mods reset');
   };
@@ -2312,7 +2329,10 @@ function bindEvents() {
     state.cyMode = 'hat';
     state.crMode = 'crash';
     $('reverbTypeSelect').value = String(state.mods.reverbType);
-    if (workletReady) sendSkode(buildFullSkScript());
+    if (workletReady) {
+    if (audioCtx) nextStepTime = Math.max(nextStepTime, audioCtx.currentTime + 0.035);
+    sendSkode(buildFullSkScript(), true);
+  }
     renderSoundKnobs();
     renderMixer();
     renderHackKnobs();
