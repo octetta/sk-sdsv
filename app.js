@@ -18,16 +18,16 @@ const MODULES = [
       pitch: 33, bend: 1.17, decay: 0.45, toneLvl: -1, noiseLvl: -22,
       noiseTone: 700, sweep: 900, clickLvl: -18, pan: 0, chorus: 0, reverb: 5
     },
-    toneWave: 4, noiseRes: 0.7, clickFreq: 1400, clickRes: 0.7
+    toneWave: 4, noiseRes: 0.7, clickFreq: 1400, clickRes: 0.7, noiseRatio: 0.20
   },
   {
     id: 'sd', code: 'SD', name: 'SNARE DRUM', desc: 'Punchy SDS-V Body + Crisp Snare Noise',
     vTone: 3, vNoise: 4, vClick: 5, midiNoteOut: 38,
     defaults: {
-      pitch: 54, bend: 0.58, decay: 0.24, toneLvl: -9, noiseLvl: -9,
+      pitch: 54, bend: 0.58, decay: 0.18, toneLvl: -9, noiseLvl: -10,
       noiseTone: 3800, sweep: 2500, clickLvl: -16, pan: 0, chorus: 0, reverb: 18
     },
-    toneWave: 4, noiseRes: 1.4, clickFreq: 7600, clickRes: 1.4
+    toneWave: 4, noiseRes: 1.4, clickFreq: 7600, clickRes: 1.4, noiseRatio: 1.55
   },
   {
     id: 'ht', code: 'HT', name: 'HI TOM', desc: 'Signature Simmons Hex-Pad High Tom',
@@ -36,7 +36,7 @@ const MODULES = [
       pitch: 52, bend: 0.83, decay: 0.40, toneLvl: -5, noiseLvl: -18,
       noiseTone: 1600, sweep: 1800, clickLvl: -21, pan: -0.35, chorus: 8, reverb: 22
     },
-    toneWave: 4, noiseRes: 1.0, clickFreq: 3200, clickRes: 1.0
+    toneWave: 4, noiseRes: 1.0, clickFreq: 3200, clickRes: 1.0, noiseRatio: 0.55
   },
   {
     id: 'mt', code: 'MT', name: 'MID TOM', desc: 'Signature Simmons Hex-Pad Mid Tom',
@@ -45,7 +45,7 @@ const MODULES = [
       pitch: 47, bend: 0.83, decay: 0.50, toneLvl: -5, noiseLvl: -18,
       noiseTone: 1200, sweep: 1400, clickLvl: -21, pan: 0.1, chorus: 8, reverb: 22
     },
-    toneWave: 4, noiseRes: 1.0, clickFreq: 2400, clickRes: 1.0
+    toneWave: 4, noiseRes: 1.0, clickFreq: 2400, clickRes: 1.0, noiseRatio: 0.50
   },
   {
     id: 'lt', code: 'LT', name: 'LOW TOM', desc: 'Signature Simmons Hex-Pad Low Tom',
@@ -54,25 +54,25 @@ const MODULES = [
       pitch: 42, bend: 0.83, decay: 0.65, toneLvl: -5, noiseLvl: -18,
       noiseTone: 900, sweep: 1100, clickLvl: -21, pan: 0.4, chorus: 8, reverb: 24
     },
-    toneWave: 4, noiseRes: 1.0, clickFreq: 1800, clickRes: 1.0
+    toneWave: 4, noiseRes: 1.0, clickFreq: 1800, clickRes: 1.0, noiseRatio: 0.46
   },
   {
     id: 'cy', code: 'CY', name: 'CYM / HAT', desc: 'Metallic FM + High-Pass Noise Cymbal/Hat',
     vTone: 15, vNoise: 16, vClick: 17, midiNoteOut: 42,
     defaults: {
-      pitch: 74, bend: 0.15, decay: 0.22, toneLvl: -14, noiseLvl: -8,
-      noiseTone: 7400, sweep: 2200, clickLvl: -16, pan: -0.2, chorus: 12, reverb: 20
+      pitch: 74, bend: 0.15, decay: 0.16, toneLvl: -18, noiseLvl: -10,
+      noiseTone: 7400, sweep: 2200, clickLvl: -18, pan: -0.2, chorus: 12, reverb: 20
     },
-    toneWave: 2, noiseRes: 1.6, clickFreq: 9200, clickRes: 1.2
+    toneWave: 2, noiseRes: 1.6, clickFreq: 9200, clickRes: 1.2, noiseRatio: 1.0
   },
   {
     id: 'sy', code: 'SY', name: 'SYNTH / EFEX', desc: 'Melodic SDS-V Bassline & Efex Module (v18)',
     vTone: 18, vNoise: -1, vClick: -1, midiNoteOut: 48,
     defaults: {
-      pitch: 36, bend: 0.25, decay: 0.28, toneLvl: -4, noiseLvl: -36,
+      pitch: 36, bend: 0.25, decay: 0.24, toneLvl: -6, noiseLvl: -36,
       noiseTone: 1800, sweep: 1400, clickLvl: -36, pan: 0, chorus: 18, reverb: 28
     },
-    toneWave: 2, noiseRes: 1.8, clickFreq: 2000, clickRes: 1.0
+    toneWave: 2, noiseRes: 1.8, clickFreq: 2000, clickRes: 1.0, noiseRatio: 0.5
   }
 ];
 
@@ -635,9 +635,9 @@ function modConfigLines(mod, params, kitPitch = 0) {
   const lines = [];
   const pitch = Math.max(12, Math.min(108, params.pitch + kitPitch));
   const dec = Math.max(0.03, params.decay);
-  const pDec = Math.max(0.025, dec * 0.72);
-  const nDec = Math.max(0.03, dec * 0.65);
-  const fDec = Math.max(0.02, dec * 0.45);
+  const pDec = Math.max(0.025, dec * 0.71);
+  const nDec = Math.max(0.03, dec * (mod.noiseRatio || 0.55));
+  const fDec = Math.max(0.02, nDec * 0.58);
 
   if (mod.id === 'sy') {
     lines.push(
@@ -686,8 +686,8 @@ function buildModsLines() {
   // Silent FM metallic clang source (v20 from sdsv_mod_demo.sk)
   lines.push('voice 20 wave 0 mute 1 amp 0 freq_ratio 1.41 env 0 0.001 0.15 0 0.02');
   lines.push('voice 20 vt "CLANG_MOD"');
-  lines.push(`reverb_type ${m.reverbType}`);
-  lines.push(`master ${state.masterDb.toFixed(1)}`);
+  lines.push(`reverb ${m.reverbType} 0.22 0.35 0.42`);
+  lines.push(`V ${state.masterDb.toFixed(1)}`);
 
   const toneList = [0, 3, 6, 9, 12];
   for (const v of toneList) {
@@ -702,9 +702,9 @@ function buildModsLines() {
     lines.push(`voice ${v} lfo FILT 40 ${Math.round(m.filtChop)} SQR lfo AMP 35 ${Math.round(m.noiseStutter)} SQR`);
   }
   const sh = (m.sampleHold).toFixed(3);
-  const bc = (m.bitCrush / 100).toFixed(2);
+  const bcBits = m.bitCrush > 0 ? Math.max(1, Math.round(14 - m.bitCrush / 8)) : 0;
   for (const v of ALL_DRUM_VOICES) {
-    lines.push(`voice ${v} sample_hold ${sh} bit_crush ${bc}`);
+    lines.push(`voice ${v} sample_hold ${sh} bc${bcBits}`);
   }
   return lines;
 }
@@ -713,7 +713,7 @@ function buildFullSkScript() {
   const lines = [
     `// SK-SDSV v${SK_SDSV_VERSION} — Simmons SDS-V Skode Patch`,
     `tempo ${state.bpm}`,
-    `master ${state.masterDb.toFixed(1)}`
+    `V ${state.masterDb.toFixed(1)}`
   ];
   for (const mod of MODULES) {
     lines.push(...modConfigLines(mod, state.kit[mod.id], state.mods.kitPitch));
@@ -796,9 +796,9 @@ function triggerModule(mod, velocity = 0.82, midiNoteOverride = null, delaySec =
   const prefix = delaySec > 0 ? `~${delaySec.toFixed(4)} ` : '';
   if (midiNoteOverride !== null && mod.id === 'sy') {
     const note = Math.max(12, Math.min(108, midiNoteOverride + state.mods.kitPitch));
-    sendSkode(`${prefix}voice ${v} midi_note ${note} velocity ${velocity.toFixed(2)} gate 1`);
+    sendSkode(`${prefix}voice ${v} midi_note ${note} velocity ${velocity.toFixed(2)} l1`);
   } else {
-    sendSkode(`${prefix}voice ${v} velocity ${velocity.toFixed(2)} gate 1`);
+    sendSkode(`${prefix}voice ${v} velocity ${velocity.toFixed(2)} l1`);
   }
   sendMidiTrigger(mod, velocity, midiNoteOverride);
 }
@@ -973,9 +973,9 @@ function syncModuleParam(mod, key, val) {
     sendSkode(`voice ${mod.vTone} pitch_env_depth ${val.toFixed(2)}`);
   } else if (key === 'decay') {
     const dec = Math.max(0.03, val);
-    const pDec = Math.max(0.025, dec * 0.72);
-    const nDec = Math.max(0.03, dec * 0.65);
-    const fDec = Math.max(0.02, dec * 0.45);
+    const pDec = Math.max(0.025, dec * 0.71);
+    const nDec = Math.max(0.03, dec * (mod.noiseRatio || 0.55));
+    const fDec = Math.max(0.02, nDec * 0.58);
     let code = `voice ${mod.vTone} env 0 0.001 ${dec.toFixed(3)} 0 0.02 env 2 0.001 ${pDec.toFixed(3)} 0 0.02`;
     if (mod.vNoise >= 0) {
       code += `\nvoice ${mod.vNoise} env 0 0.001 ${nDec.toFixed(3)} 0 0.02 env 1 0.001 ${fDec.toFixed(3)} 0 0.02`;
@@ -1609,7 +1609,7 @@ function bindEvents() {
   $('masterSlider').oninput = (e) => {
     state.masterDb = Number(e.target.value);
     $('masterVal').textContent = `${state.masterDb.toFixed(1)} dB`;
-    if (workletReady) sendSkode(`master ${state.masterDb.toFixed(1)}`);
+    if (workletReady) sendSkode(`V ${state.masterDb.toFixed(1)}`);
   };
 
   document.querySelectorAll('#bankGroup .btn-bank').forEach(btn => {
@@ -1785,7 +1785,7 @@ function bindEvents() {
   // Hack actions
   $('reverbTypeSelect').onchange = (e) => {
     state.mods.reverbType = Number(e.target.value);
-    if (workletReady) sendSkode(`reverb_type ${state.mods.reverbType}`);
+    if (workletReady) sendSkode(`reverb ${state.mods.reverbType} 0.22 0.35 0.42`);
   };
   $('midiChSelect').onchange = (e) => { state.midiCh = Number(e.target.value); };
   $('bendKitBtn').onclick = bendKit;
