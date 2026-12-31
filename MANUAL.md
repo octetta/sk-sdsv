@@ -10,11 +10,11 @@
 - **SHARE / WAV / .SK**: Copy a `#p=` URL, record a loop, or download the Skode `.sk` patch.
 
 ## 2. Simmons Modules (`PADS`, `SOUND` & `MIXER`)
-- **PADS:** Opens 7 touch-friendly hexagonal pads (`BD`, `SD`, `HT`, `MT`, `LT`, `CY`, `SY`); tapping top-to-bottom scales velocity.
-- **MIXER:** 7-channel level/mute/solo strip (`M` / `S` are mutually exclusive).
+- **PADS:** Opens 8 touch-friendly hexagonal pads (`BD`, `SD`, `HT`, `MT`, `LT`, `CY`, `CR`, `SY`) in a single row on desktop or a 4×2 grid on tablets/phones; tapping top-to-bottom scales velocity.
+- **MIXER:** 8-channel level/mute/solo strip (`M` / `S` are mutually exclusive).
 - **SOUND:** Double-click any knob to reset to factory default:
   - **PITCH**, **BEND** (bipolar `-4` to `+8` octaves), **DECAY**, **TONE LVL**, **NOISE LVL**, **NOISE HZ**, **SWEEP**, **CLICK LVL**, **PAN**, **CHORUS**, **REVERB**.
-  - **CY MODE** (on `CY`): `Hat` (tight 6-bit hat), `Crash` (long decay), `Rev Cym` (metallic FM reverse-cymbal swell).
+  - **CR MODE** (on `CR`): `Crash` (long 6-bit EPROM crash) or `Rev Cym` (metallic FM reverse-cymbal swell).
 
 ## 3. Sequencer & Step Modes
 - **Click** a grid cell or step key to toggle a hit (on `SY`, cycles through the selected scale).

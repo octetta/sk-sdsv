@@ -5,10 +5,10 @@
 const SK_SDSV_VERSION = '0.9.1';
 const STEPS = 16;
 const BANKS = 4;
-const MOD_VOICES = [0, 3, 6, 9, 12, 15, 18];
-const NOISE_VOICES = [1, 4, 7, 10, 13, 16];
-const CLICK_VOICES = [2, 5, 8, 11, 14, 17];
-const ALL_DRUM_VOICES = Array.from({ length: 19 }, (_, i) => i);
+const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
+const NOISE_VOICES = [1, 4, 7, 10, 13, 16, 22];
+const CLICK_VOICES = [2, 5, 8, 11, 14, 17, 23];
+const ALL_DRUM_VOICES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23];
 
 const MODULES = [
   {
@@ -57,13 +57,22 @@ const MODULES = [
     toneWave: 4, noiseRes: 1.0, clickFreq: 1800, clickRes: 1.0, noiseRatio: 0.46
   },
   {
-    id: 'cy', code: 'CY', name: 'CYM / HAT', desc: 'EPROM 6-Bit High-Pass Cymbal & Metallic Hat',
+    id: 'cy', code: 'CY', name: 'HI-HAT', desc: 'EPROM 6-Bit High-Pass Metallic Hi-Hat',
     vTone: 15, vNoise: 16, vClick: 17, midiNoteOut: 42,
     defaults: {
       pitch: 68, bend: 0.05, decay: 0.13, toneLvl: -8, noiseLvl: -16,
       noiseTone: 7800, sweep: 1600, clickLvl: -16, pan: -0.2, chorus: 8, reverb: 16
     },
     toneWave: 6, noiseRes: 1.8, clickFreq: 9800, clickRes: 1.2, noiseRatio: 0.75
+  },
+  {
+    id: 'cr', code: 'CR', name: 'CRASH / REV CYM', desc: 'EPROM 6-Bit Crash & Reverse Cymbal Module',
+    vTone: 21, vNoise: 22, vClick: 23, midiNoteOut: 49,
+    defaults: {
+      pitch: 64, bend: 0.10, decay: 0.65, toneLvl: -9, noiseLvl: -14,
+      noiseTone: 6400, sweep: 2200, clickLvl: -18, pan: 0.25, chorus: 14, reverb: 28
+    },
+    toneWave: 6, noiseRes: 2.0, clickFreq: 8600, clickRes: 1.2, noiseRatio: 0.85
   },
   {
     id: 'sy', code: 'SY', name: 'SYNTH / EFEX', desc: 'Melodic SDS-V Bassline & Efex Module (v18)',
@@ -118,6 +127,7 @@ const PRESETS = [
       mt:  '..........x..x..',
       lt:  '..............xx',
       cy:  'x.x.x.x.x.x.x.x.',
+      cr:  'x...............',
       sy:  { 0: 36, 2: 36, 4: 39, 6: 36, 8: 43, 10: 41, 12: 39, 14: 38 }
     },
     a2: {
@@ -327,6 +337,7 @@ const PRESETS = [
       mt:  '....x...........',
       lt:  '......x.........',
       cy:  'xxxxxxx.........',
+      cr:  'x...............',
       sy:  { 0: 36, 2: 43, 4: 41, 6: 39 }
     },
     a2: {
@@ -600,6 +611,7 @@ const state = {
   flamMode: false,
   syScale: 'minor',
   cyMode: 'hat',
+  crMode: 'crash',
   lockKit: false,
   presetIndex: 0,
   playStep: -1,
@@ -663,23 +675,24 @@ function modConfigLines(mod, params, kitPitch = 0) {
     return lines;
   }
 
-  if (mod.id === 'cy') {
-    const revAtk = Math.min(0.18, Math.max(0.09, dec * 1.1));
-    const cyEnv = state.cyMode === 'rev'
+  if (mod.id === 'cy' || mod.id === 'cr') {
+    const mode = mod.id === 'cr' ? state.crMode : 'hat';
+    const revAtk = Math.min(0.20, Math.max(0.09, dec * 0.25));
+    const cyEnv = mode === 'rev'
       ? `env 0 ${revAtk.toFixed(3)} 0.015 0 0.015 env 1 ${revAtk.toFixed(3)} 0.015 0 0.015`
-      : state.cyMode === 'crash'
-        ? `env 0 0.002 ${Math.max(0.55, dec * 4.5).toFixed(3)} 0 0.050 env 1 0.002 ${Math.max(0.25, fDec * 4.0).toFixed(3)} 0 0.04`
+      : mode === 'crash'
+        ? `env 0 0.002 ${Math.max(0.35, dec).toFixed(3)} 0 0.050 env 1 0.002 ${Math.max(0.20, fDec).toFixed(3)} 0 0.04`
         : `env 0 0.001 ${dec.toFixed(3)} 0 0.018 env 1 0.001 ${fDec.toFixed(3)} 0 0.015`;
-    const metalEnv = state.cyMode === 'rev'
+    const metalEnv = mode === 'rev'
       ? `env 0 ${revAtk.toFixed(3)} 0.015 0 0.015`
-      : state.cyMode === 'crash'
-        ? `env 0 0.002 ${Math.max(0.40, nDec * 4.0).toFixed(3)} 0 0.04`
+      : mode === 'crash'
+        ? `env 0 0.002 ${Math.max(0.28, nDec).toFixed(3)} 0 0.04`
         : `env 0 0.001 ${nDec.toFixed(3)} 0 0.015`;
-    const cyFilt = state.cyMode === 'rev'
+    const cyFilt = mode === 'rev'
       ? `filter_mode 1,1 filter_freq ${Math.min(5800, Math.round(params.noiseTone))} filter_res 2.4 filter_env_depth ${Math.max(2400, Math.round(params.sweep))}`
       : `filter_mode 2,1 filter_freq ${Math.round(params.noiseTone)} filter_res ${mod.noiseRes} filter_env_depth ${Math.round(params.sweep)}`;
-    const revFm = state.cyMode === 'rev' ? ` freq_mod_mode 2 freq_mod ${mod.vNoise},320,0` : '';
-    const revClick = state.cyMode === 'rev' ? -36 : params.clickLvl;
+    const revFm = mode === 'rev' ? ` freq_mod_mode 2 freq_mod ${mod.vNoise},320,0` : '';
+    const revClick = mode === 'rev' ? -36 : params.clickLvl;
     lines.push(
       `voice ${mod.vTone} wave 6 amp ${params.toneLvl.toFixed(1)} ${cyFilt} ` +
       `${cyEnv}${revFm} ` +
@@ -763,11 +776,11 @@ function buildModsLines() {
   for (const v of [1, 4, 7, 10, 13]) {
     lines.push(`voice ${v} lfo FILT ${filtHz} ${Math.round(m.filtChop)} SQR lfo AMP ${ampHz} ${Math.round(m.noiseStutter)} SQR`);
   }
-  lines.push(`voice 15 lfo PAN ${panHz} ${panDepth} SIN voice 18 lfo PAN ${panHz} ${panDepth} SIN`);
+  lines.push(`voice 15 lfo PAN ${panHz} ${panDepth} SIN voice 21 lfo PAN ${panHz} ${panDepth} SIN voice 18 lfo PAN ${panHz} ${panDepth} SIN`);
   const sh = (m.sampleHold).toFixed(3);
   const bcBits = m.bitCrush > 0 ? Math.max(1, Math.round(14 - m.bitCrush / 8)) : 0;
   for (const v of ALL_DRUM_VOICES) {
-    const vBc = (v >= 15 && v <= 16 && bcBits === 0) ? 6 : bcBits;
+    const vBc = ((v >= 15 && v <= 17) || (v >= 21 && v <= 23)) && bcBits === 0 ? 6 : bcBits;
     lines.push(`voice ${v} sample_hold ${sh} bc${vBc}`);
   }
   return lines;
@@ -779,7 +792,7 @@ function buildFullSkScript() {
     `tempo ${state.bpm}`,
     `V ${state.masterDb.toFixed(1)}`
   ];
-  for (let v = 0; v <= 20; v++) {
+  for (let v = 0; v <= 23; v++) {
     lines.push(`voice ${v} l0 freq_mod_mode 0 lfo PITCH 0 0 SIN lfo FILT 0 0 SQR lfo AMP 0 0 SQR`);
   }
   for (const mod of MODULES) {
@@ -1042,14 +1055,14 @@ function syncModuleParam(mod, key, val) {
   const kp = state.mods.kitPitch;
   if (key === 'pitch') {
     const p = Math.max(12, Math.min(108, val + kp));
-    const target = mod.id === 'cy' ? mod.vNoise : mod.vTone;
+    const target = (mod.id === 'cy' || mod.id === 'cr') ? mod.vNoise : mod.vTone;
     sendSkode(`voice ${target} midi_note ${p}`);
   } else if (key === 'bend') {
-    const target = mod.id === 'cy' ? mod.vNoise : mod.vTone;
+    const target = (mod.id === 'cy' || mod.id === 'cr') ? mod.vNoise : mod.vTone;
     sendSkode(`voice ${target} pitch_env_depth ${val.toFixed(2)}`);
   } else if (key === 'decay') {
-    if (mod.id === 'cy') {
-      sendSkode(modConfigLines(mod, state.kit.cy, state.mods.kitPitch).join('\n'));
+    if (mod.id === 'cy' || mod.id === 'cr') {
+      sendSkode(modConfigLines(mod, state.kit[mod.id], state.mods.kitPitch).join('\n'));
       return;
     }
     const dec = Math.max(0.03, val);
@@ -1064,13 +1077,13 @@ function syncModuleParam(mod, key, val) {
   } else if (key === 'toneLvl') {
     sendSkode(`voice ${mod.vTone} amp ${val.toFixed(1)}`);
   } else if (key === 'noiseLvl' && mod.vNoise >= 0) {
-    const db = mod.id === 'cy' ? val - 6 : val;
+    const db = (mod.id === 'cy' || mod.id === 'cr') ? val - 4 : val;
     sendSkode(`voice ${mod.vNoise} amp ${db.toFixed(1)}`);
   } else if (key === 'noiseTone') {
-    const target = (mod.id === 'cy' || mod.vNoise < 0) ? mod.vTone : mod.vNoise;
+    const target = (mod.id === 'cy' || mod.id === 'cr' || mod.vNoise < 0) ? mod.vTone : mod.vNoise;
     sendSkode(`voice ${target} filter_freq ${Math.round(val)}`);
   } else if (key === 'sweep') {
-    const target = (mod.id === 'cy' || mod.vNoise < 0) ? mod.vTone : mod.vNoise;
+    const target = (mod.id === 'cy' || mod.id === 'cr' || mod.vNoise < 0) ? mod.vTone : mod.vNoise;
     sendSkode(`voice ${target} filter_env_depth ${Math.round(val)}`);
   } else if (key === 'clickLvl' && mod.vClick >= 0) {
     sendSkode(`voice ${mod.vClick} amp ${val.toFixed(1)}`);
@@ -1236,21 +1249,21 @@ function renderSoundKnobs() {
     }));
   }
 
-  if (mod.id === 'cy') {
+  if (mod.id === 'cr') {
     const modeWrap = document.createElement('div');
     modeWrap.className = 'knob-wrap';
     const lbl = document.createElement('div');
     lbl.className = 'knob-lbl';
-    lbl.textContent = 'CY MODE';
+    lbl.textContent = 'CR MODE';
     const sel = document.createElement('select');
     sel.className = 'sy-scale-select';
     sel.style.marginTop = '10px';
-    sel.innerHTML = '<option value="hat">Hat</option><option value="crash">Crash</option><option value="rev">Rev Cym</option>';
-    sel.value = state.cyMode;
+    sel.innerHTML = '<option value="crash">Crash</option><option value="rev">Rev Cym</option>';
+    sel.value = state.crMode;
     sel.onchange = () => {
-      state.cyMode = sel.value;
-      if (workletReady) sendSkode(modConfigLines(MODULES[5], state.kit.cy, state.mods.kitPitch).join('\n'));
-      showToast(`CY mode: ${sel.options[sel.selectedIndex].text}`);
+      state.crMode = sel.value;
+      if (workletReady) sendSkode(modConfigLines(mod, state.kit.cr, state.mods.kitPitch).join('\n'));
+      showToast(`CR mode: ${sel.options[sel.selectedIndex].text}`);
     };
     modeWrap.append(lbl, sel);
     bank.appendChild(modeWrap);
@@ -1734,7 +1747,8 @@ const VMPK_DRUM_MAP = {
   50: 'ht', 64: 'ht',
   47: 'mt', 65: 'mt',
   43: 'lt', 67: 'lt',
-  42: 'cy', 46: 'cy', 69: 'cy'
+  42: 'cy', 46: 'cy', 69: 'cy',
+  49: 'cr', 71: 'cr'
 };
 
 function initWebMidi() {
@@ -1748,7 +1762,7 @@ function initWebMidi() {
           if ((status & 0xf0) === 0x90 && vel > 0) {
             await ensureEngine();
             const mappedId = VMPK_DRUM_MAP[note];
-            const mod = mappedId ? MODULES.find(m => m.id === mappedId) : MODULES[6]; // SY melodic fallback
+            const mod = mappedId ? MODULES.find(m => m.id === mappedId) : MODULES.find(m => m.id === 'sy');
             triggerModule(mod, vel / 127, mod.id === 'sy' ? note : null, 0);
           }
         };
@@ -2023,6 +2037,7 @@ function bindEvents() {
     state.kit = defaultKit();
     state.mods = { ...DEFAULT_MODS };
     state.cyMode = 'hat';
+    state.crMode = 'crash';
     $('reverbTypeSelect').value = String(state.mods.reverbType);
     if (workletReady) sendSkode(buildFullSkScript());
     renderSoundKnobs();

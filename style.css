@@ -350,10 +350,10 @@ html, body {
 }
 .hex-pads-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(84px, 1fr));
+  grid-template-columns: repeat(8, minmax(76px, 1fr));
   gap: 10px;
 }
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .hex-pads-grid {
     grid-template-columns: repeat(4, 1fr);
     gap: 8px;
@@ -405,7 +405,7 @@ html, body {
 }
 .mixer-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(76px, 1fr));
+  grid-template-columns: repeat(8, minmax(70px, 1fr));
   gap: 8px;
   overflow-x: auto;
 }

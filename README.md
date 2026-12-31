@@ -21,7 +21,8 @@ Each drum module links **3 `sk3` voices** so a single `velocity <v> l1` trigger 
 | **HT** (Hi Tom) | `v6, v7, v8` | `wave 4` + pitch sweep | `wave 6` bandpass (`1600 Hz`) | `wave 6` bandpass (`3200 Hz`, `6ms`) |
 | **MT** (Mid Tom) | `v9, v10, v11` | `wave 4` + pitch sweep | `wave 6` bandpass (`1200 Hz`) | `wave 6` bandpass (`2400 Hz`, `6ms`) |
 | **LT** (Low Tom) | `v12, v13, v14` | `wave 4` + pitch sweep | `wave 6` bandpass (`900 Hz`) | `wave 6` bandpass (`1800 Hz`, `6ms`) |
-| **CY** (Cym / Hat) | `v15, v16, v17` | `wave 6` `bc6` (`Hat`, `Crash`, or `Rev Cym` FM bandpass) | `wave 1` square (`freq_ratio 1.47`, `bc6`) | `wave 6` bandpass (`9800 Hz`, `6ms`) |
+| **CY** (Hi-Hat) | `v15, v16, v17` | `wave 6` high-pass (`7800 Hz`, `bc6`) | `wave 1` square (`freq_ratio 1.47`, `bc6`) | `wave 6` bandpass (`9800 Hz`, `6ms`) |
+| **CR** (Crash / Rev Cym) | `v21, v22, v23` | `wave 6` `bc6` (`Crash` or `Rev Cym` FM bandpass) | `wave 1` square (`freq_ratio 1.47`, `bc6`) | `wave 6` bandpass (`8600 Hz`, `6ms`) |
 | **SY** (Synth / Efex) | `v18` | `wave 2` (saw) + low-pass (`filter_mode 0,1`) + per-step `midi_note` | — | — |
 
 ### 2. Sample-Accurate Scheduling (`~delay`) & Per-Instrument Accent
