@@ -941,7 +941,7 @@ function buildFullSkScript() {
     `V ${state.masterDb.toFixed(1)}`
   ];
   for (let v = 0; v <= 23; v++) {
-    lines.push(`voice ${v} reset`);
+    lines.push(`voice_reset ${v}`);
   }
   for (const mod of MODULES) {
     lines.push(...modConfigLines(mod, state.kit[mod.id], state.mods.kitPitch));
