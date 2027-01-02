@@ -3,6 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
+const SK_SDSV_BUILD = 'b1';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
@@ -2575,7 +2576,7 @@ function bindEvents() {
 
 // BOOTSTRAP
 (function init() {
-  $('versionBadge').textContent = `sk3 7.4.3 • SK-SDSV v${SK_SDSV_VERSION}`;
+  $('versionBadge').textContent = `sk3 7.4.3 • SK-SDSV v${SK_SDSV_VERSION} (${SK_SDSV_BUILD})`;
   populatePresets();
   bindEvents();
   if (!tryLoadFromHash()) {
