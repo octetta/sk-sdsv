@@ -3,7 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
-const SK_SDSV_BUILD = 'b13';
+const SK_SDSV_BUILD = 'b14';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
@@ -2331,26 +2331,47 @@ function bindEvents() {
   };
 
   $('savePatBtn').onclick = () => {
-    const name = prompt('Pattern name:', `Custom SDS-V ${new Date().toLocaleTimeString()}`);
-    if (!name) return;
+    const curVal = $('presetSelect').value || '';
+    const [kind, idxStr] = curVal.split(':');
+    const curIdx = Number(idxStr);
     const list = getUserPatterns();
-    list.push({
+    const editingUser = kind === 'user' && list[curIdx];
+    const defaultName = editingUser
+      ? list[curIdx].name
+      : (kind === 'factory' && PRESETS[curIdx] ? `${PRESETS[curIdx].name} Mod` : `Custom SDS-V ${new Date().toLocaleTimeString()}`);
+    const rawName = prompt('Pattern name (keep name to update, or enter a new name):', defaultName);
+    const name = rawName ? rawName.trim() : '';
+    if (!name) return;
+
+    const entry = {
       name,
       bpm: state.bpm,
       swing: state.swing,
       steps: state.steps,
+      crMode: state.crMode,
+      syWave: state.syWave,
+      syActive: !state.mutes.sy,
       kit: JSON.parse(JSON.stringify(state.kit)),
       mods: { ...state.mods },
       a1: encodeBank(state.banks[0]),
       a2: encodeBank(state.banks[1]),
       a3: encodeBank(state.banks[2]),
       a4: encodeBank(state.banks[3])
-    });
+    };
+
+    let targetIdx;
+    if (editingUser && name === list[curIdx].name) {
+      list[curIdx] = entry;
+      targetIdx = curIdx;
+    } else {
+      list.push(entry);
+      targetIdx = list.length - 1;
+    }
     saveUserPatterns(list);
     populatePresets();
-    $('presetSelect').value = `user:${list.length - 1}`;
+    $('presetSelect').value = `user:${targetIdx}`;
     $('delPatBtn').style.display = '';
-    showToast(`Saved "${name}"`);
+    showToast(editingUser && targetIdx === curIdx ? `Updated "${name}"` : `Saved "${name}"`);
   };
 
   $('delPatBtn').onclick = () => {
