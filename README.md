@@ -1,6 +1,6 @@
 # SK-SDSV — Simmons SDS-V Drum Synthesizer & Circuit-Bend Rack
 
-**SK-SDSV** (`v0.9.1`) is a Simmons SDS-V–inspired drum synthesizer, hexagonal-pad sequencer, and experimental circuit-bend machine powered by **`sk3` (`7.4.2`)** compiled to WebAssembly.
+**SK-SDSV** (`v0.9.1`) is a Simmons SDS-V–inspired drum synthesizer, hexagonal-pad sequencer, and experimental circuit-bend machine powered by **`sk3` (`7.4.3`)** compiled to WebAssembly.
 
 - **Live App (GitHub Pages):** https://octetta.github.io/sk-sdsv/
 - **User Manual:** [MANUAL.md](MANUAL.md)

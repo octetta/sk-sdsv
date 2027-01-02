@@ -2538,7 +2538,7 @@ function bindEvents() {
 
 // BOOTSTRAP
 (function init() {
-  $('versionBadge').textContent = `sk3 7.4.2 • SK-SDSV v${SK_SDSV_VERSION}`;
+  $('versionBadge').textContent = `sk3 7.4.3 • SK-SDSV v${SK_SDSV_VERSION}`;
   populatePresets();
   bindEvents();
   if (!tryLoadFromHash()) {
