@@ -957,6 +957,7 @@ function buildStepProgram(bankIdx, stepIdx) {
   const isGlobalAcc = bank.acc[stepIdx];
   const isFlam = bank.flam[stepIdx];
   const toks = [];
+  const flamToks = [];
   for (const mod of MODULES) {
     const st = bank.tracks[mod.id][stepIdx];
     if (!st) continue;
@@ -967,8 +968,11 @@ function buildStepProgram(bankIdx, stepIdx) {
       toks.push(`v${mod.vTone} n${note} l${vel.toFixed(2)} l1`);
     } else {
       toks.push(`v${mod.vTone} l${vel.toFixed(2)} l1`);
-      if (isFlam) toks.push(`~0.026 v${mod.vTone} l${(vel * 0.62).toFixed(2)} l1`);
+      if (isFlam) flamToks.push(`v${mod.vTone} l${(vel * 0.62).toFixed(2)} l1`);
     }
+  }
+  if (flamToks.length) {
+    toks.push('~0.026', ...flamToks);
   }
   return toks.join(' ');
 }
