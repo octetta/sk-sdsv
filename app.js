@@ -3,7 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
-const SK_SDSV_BUILD = 'b16';
+const SK_SDSV_BUILD = 'b17';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
@@ -760,7 +760,6 @@ const state = {
   chainMode: false,
   chainOrder: [0, 1, 2, 3],
   chainPos: 0,
-  chainPos: 0,
   selectedMod: 0,
   accentMode: false,
   flamMode: false,
@@ -780,7 +779,9 @@ const state = {
   undoBendSnapshot: null,
   midiOutId: '',
   midiOutPort: null,
-  midiCh: 9
+  midiCh: 9,
+  midiInId: 'all',
+  midiInCh: -1
 };
 
 let audioCtx = null;
@@ -2257,42 +2258,92 @@ const VMPK_DRUM_MAP = {
   49: 'cr', 71: 'cr'
 };
 
+let saveUiPrefsFn = null;
 function initWebMidi() {
   if (!navigator.requestMIDIAccess) return;
   navigator.requestMIDIAccess().then((access) => {
-    const sel = $('midiOutSelect');
-    const bindInputs = () => {
-      for (const inp of access.inputs.values()) {
-        inp.onmidimessage = async (msg) => {
-          const [status, note, vel] = msg.data;
-          if ((status & 0xf0) === 0x90 && vel > 0) {
-            await ensureEngine();
-            const mappedId = VMPK_DRUM_MAP[note];
-            const mod = mappedId ? MODULES.find(m => m.id === mappedId) : MODULES.find(m => m.id === 'sy');
-            triggerModule(mod, vel / 127, mod.id === 'sy' ? note : null, 0);
-          }
-        };
+    const outSel = $('midiOutSelect');
+    const inSel = $('midiInSelect');
+    const inChSel = $('midiInChSelect');
+
+    const handleMidiMsg = async (inp, msg) => {
+      if (state.midiInId === 'off') return;
+      if (state.midiInId !== 'all' && inp.id !== state.midiInId) return;
+      const [status, note, vel] = msg.data;
+      if ((status & 0xf0) === 0x90 && vel > 0) {
+        const ch = status & 0x0f;
+        if (state.midiInCh >= 0 && ch !== state.midiInCh) return;
+        await ensureEngine();
+        const mappedId = VMPK_DRUM_MAP[note];
+        const mod = mappedId ? MODULES.find(m => m.id === mappedId) : MODULES.find(m => m.id === 'sy');
+        const vNorm = vel / 127;
+        triggerModule(mod, vNorm, mod.id === 'sy' ? note : null, 0);
+
+        const pad = document.querySelector(`.perf-hex-pad[data-mod-id="${mod.id}"]`);
+        if (pad) { pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 85); }
+        const led = document.querySelector(`[data-pad-led="${mod.id}"]`);
+        if (led) { led.classList.add('lit'); setTimeout(() => led.classList.remove('lit'), 85); }
+        if (MODULES[state.selectedMod].id === mod.id) {
+          $('triggerPadBtn')?.classList.add('hit');
+          setTimeout(() => $('triggerPadBtn')?.classList.remove('hit'), 85);
+          $('activePadLed')?.classList.add('lit');
+          setTimeout(() => $('activePadLed')?.classList.remove('lit'), 85);
+        }
+
+        if (state.recording && state.playing && state.playStep >= 0) {
+          const bank = state.banks[state.activeBank];
+          bank.tracks[mod.id][state.playStep] = vNorm > 0.85 ? 2 : 1;
+          if (mod.id === 'sy') bank.syNotes[state.playStep] = note;
+          syncStepToEngine(state.activeBank, state.playStep);
+          renderGrid();
+          renderStepKeys();
+        }
       }
     };
-    const refreshOutputs = () => {
-      sel.innerHTML = '<option value="">Off</option>';
+
+    const refreshDevices = () => {
+      if (inSel) {
+        inSel.innerHTML = '<option value="all">All Inputs</option><option value="off">Off</option>';
+        for (const inp of access.inputs.values()) {
+          const opt = document.createElement('option');
+          opt.value = inp.id;
+          opt.textContent = inp.name || inp.id;
+          inSel.appendChild(opt);
+          inp.onmidimessage = (msg) => handleMidiMsg(inp, msg);
+        }
+        inSel.value = state.midiInId || 'all';
+        if (!inSel.value) inSel.value = 'all';
+      }
+      if (inChSel) inChSel.value = String(state.midiInCh ?? -1);
+
+      outSel.innerHTML = '<option value="">Off</option>';
       for (const out of access.outputs.values()) {
         const opt = document.createElement('option');
         opt.value = out.id;
         opt.textContent = out.name || out.id;
-        sel.appendChild(opt);
+        outSel.appendChild(opt);
       }
-      if (state.midiOutId) sel.value = state.midiOutId;
+      if (state.midiOutId) outSel.value = state.midiOutId;
     };
-    bindInputs();
-    refreshOutputs();
-    access.onstatechange = () => {
-      bindInputs();
-      refreshOutputs();
-    };
-    sel.onchange = () => {
-      state.midiOutId = sel.value;
-      state.midiOutPort = sel.value ? access.outputs.get(sel.value) : null;
+
+    refreshDevices();
+    access.onstatechange = refreshDevices;
+    if (inSel) {
+      inSel.onchange = () => {
+        state.midiInId = inSel.value;
+        inSel.blur();
+        if (saveUiPrefsFn) saveUiPrefsFn();
+      };
+    }
+    if (inChSel) {
+      inChSel.onchange = () => {
+        state.midiInCh = Number(inChSel.value);
+        if (saveUiPrefsFn) saveUiPrefsFn();
+      };
+    }
+    outSel.onchange = () => {
+      state.midiOutId = outSel.value;
+      state.midiOutPort = outSel.value ? access.outputs.get(outSel.value) : null;
     };
   }).catch(() => {});
 }
@@ -2495,10 +2546,13 @@ function bindEvents() {
         mixerOpen: !$('mixerDrawer').hidden,
         hackOpen: !$('hackDrawer').hidden,
         lockKit: state.lockKit,
-        selectedMod: state.selectedMod
+        selectedMod: state.selectedMod,
+        midiInId: state.midiInId,
+        midiInCh: state.midiInCh
       }));
     } catch (_) {}
   };
+  saveUiPrefsFn = saveUiPrefs;
   const applyUiPrefs = (prefs) => {
     const p = prefs || {};
     const pOpen = !!p.padsOpen;
@@ -2528,6 +2582,14 @@ function bindEvents() {
 
     state.lockKit = !!p.lockKit;
     $('lockKitBtn').classList.toggle('active-amber', state.lockKit);
+    if (p.midiInId !== undefined) {
+      state.midiInId = p.midiInId;
+      if ($('midiInSelect')) $('midiInSelect').value = state.midiInId;
+    }
+    if (p.midiInCh !== undefined) {
+      state.midiInCh = Number(p.midiInCh);
+      if ($('midiInChSelect')) $('midiInChSelect').value = String(state.midiInCh);
+    }
     if (Number.isInteger(p.selectedMod) && p.selectedMod >= 0 && p.selectedMod < MODULES.length) {
       selectModule(p.selectedMod, true);
     }
