@@ -262,7 +262,7 @@ const PRESETS = [
       sy:  { 0: 36, 2: 48, 4: 36, 6: 48, 8: 39, 10: 51, 12: 41, 14: 53 }
     },
     a2: {
-      acc: 'x...x...x...x.x.',
+      acc: 'x.......x.......',
       flam:'............x...',
       bd:  'x...x...x...x...',
       sd:  '....A.......A..x',
@@ -968,7 +968,9 @@ function buildStepProgram(bankIdx, stepIdx) {
       toks.push(`v${mod.vTone} n${note} l${vel.toFixed(2)} l1`);
     } else {
       toks.push(`v${mod.vTone} l${vel.toFixed(2)} l1`);
-      if (isFlam) flamToks.push(`v${mod.vTone} l${(vel * 0.62).toFixed(2)} l1`);
+      if (isFlam && (mod.id === 'sd' || mod.id === 'ht' || mod.id === 'mt' || mod.id === 'lt')) {
+        flamToks.push(`v${mod.vTone} l${(vel * 0.62).toFixed(2)} l1`);
+      }
     }
   }
   if (flamToks.length) {
