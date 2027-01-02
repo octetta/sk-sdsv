@@ -1874,6 +1874,7 @@ function applyPresetData(p) {
   }
 
   state.activeBank = 0;
+  state.cuedBank = null;
   updateBankButtons();
   state.undoClearSnapshot = null;
   $('undoClearBtn').style.display = 'none';
@@ -1886,9 +1887,9 @@ function applyPresetData(p) {
   state.banks[3] = decodeBank(p.a4 || p.a1);
 
   if (workletReady) {
+    sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
     sendSkode(buildFullSkScript(true, state.playing), true);
-    if (state.playing) sendSkode(`/z ${state.activeBank + 1} 1`, true);
-    else sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
+    if (state.playing) sendSkode('/z 1 1', true);
   }
   renderModuleTabs();
   renderVoiceHeader();
