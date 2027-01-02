@@ -3,7 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
-const SK_SDSV_BUILD = 'b5';
+const SK_SDSV_BUILD = 'b6';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
@@ -1346,8 +1346,6 @@ function syncModuleParam(mod, key, val) {
     sendSkode(code);
   } else if (key === 'toneLvl') {
     sendSkode(`voice ${mod.vTone} amp ${val.toFixed(1)}`);
-    const padVol = document.querySelector(`.pad-vol-slider[data-pad-vol="${mod.id}"]`);
-    if (padVol && Number(padVol.value) !== val) padVol.value = val;
   } else if (key === 'noiseLvl' && mod.vNoise >= 0) {
     const db = (mod.id === 'cy' || mod.id === 'cr') ? val - 4 : val;
     sendSkode(`voice ${mod.vNoise} amp ${db.toFixed(1)}`);
@@ -1454,24 +1452,20 @@ function renderHexPads() {
       }
     });
 
-    const vol = document.createElement('input');
-    vol.type = 'range';
-    vol.className = 'pad-vol-slider';
-    vol.dataset.padVol = mod.id;
-    vol.min = -36;
-    vol.max = 6;
-    vol.step = 0.5;
-    vol.value = state.kit[mod.id].toneLvl;
-    vol.title = `${mod.code} Level (${state.kit[mod.id].toneLvl.toFixed(1)} dB)`;
-    vol.addEventListener('input', () => {
-      const v = Number(vol.value);
-      vol.title = `${mod.code} Level (${v >= 0 ? '+' : ''}${v.toFixed(1)} dB)`;
-      syncModuleParam(mod, 'toneLvl', v);
-      if (idx === state.selectedMod) renderSoundKnobs();
-      renderMixer();
+    const volKnob = createKnob({
+      label: 'LVL',
+      min: -36, max: 6, step: 0.5,
+      value: state.kit[mod.id].toneLvl,
+      defaultVal: mod.defaults.toneLvl,
+      format: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)}`,
+      onInput: (v) => {
+        syncModuleParam(mod, 'toneLvl', v);
+        if (idx === state.selectedMod) renderSoundKnobs();
+        renderMixer();
+      }
     });
 
-    slot.append(led, pad, vol);
+    slot.append(led, pad, volKnob);
     grid.appendChild(slot);
   });
 }
@@ -1495,6 +1489,7 @@ function renderMixer() {
       onInput: (v) => {
         syncModuleParam(m, 'toneLvl', v);
         if (idx === state.selectedMod) renderSoundKnobs();
+        renderHexPads();
       }
     });
 
