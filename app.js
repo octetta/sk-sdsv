@@ -3,7 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
-const SK_SDSV_BUILD = 'b15';
+const SK_SDSV_BUILD = 'b16';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
@@ -1009,11 +1009,11 @@ function buildStepProgram(bankIdx, stepIdx) {
     const vel = isAcc ? Math.min(1.25, 0.8 + state.accentGain * 0.07) : 0.78;
     if (mod.id === 'sy') {
       const note = Math.max(12, Math.min(108, (bank.syNotes[stepIdx] ?? state.kit.sy.pitch) + state.mods.kitPitch));
-      toks.push(`v${mod.vTone} n${note} l${vel.toFixed(2)} l1`);
+      toks.push(`v${mod.vTone} n${note} l${vel.toFixed(2)}`);
     } else {
-      toks.push(`v${mod.vTone} l${vel.toFixed(2)} l1`);
+      toks.push(`v${mod.vTone} l${vel.toFixed(2)}`);
       if (isFlam && (mod.id === 'sd' || mod.id === 'ht' || mod.id === 'mt' || mod.id === 'lt')) {
-        flamToks.push(`v${mod.vTone} l${(vel * 0.62).toFixed(2)} l1`);
+        flamToks.push(`v${mod.vTone} l${(vel * 0.62).toFixed(2)}`);
       }
     }
   }
@@ -1924,7 +1924,10 @@ function renderHackKnobs() {
         state.mods[def.key] = v;
         if (!workletReady) return;
         if (def.key === 'kitPitch') {
-          const lines = MODULES.map(m => `voice ${m.vTone} midi_note ${Math.max(12, Math.min(108, state.kit[m.id].pitch + v))}`);
+          const lines = MODULES.map(m => {
+            const target = (m.id === 'cy' || m.id === 'cr') ? m.vNoise : m.vTone;
+            return `voice ${target} midi_note ${Math.max(12, Math.min(108, state.kit[m.id].pitch + v))}`;
+          });
           sendSkode(lines.join('\n'));
         } else {
           sendSkode(buildModsLines().join('\n'));
