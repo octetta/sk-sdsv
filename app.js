@@ -1042,6 +1042,11 @@ function sendSkode(code, silent = false) {
   }
 }
 
+function sendAtomicScript(script) {
+  if (!workletReady || !workletNode) return;
+  workletNode.port.postMessage({ type: 'script', script, cmd: '[/song.sk] /ls' });
+}
+
 // ENGINE INIT (AudioWorklet, zero SharedArrayBuffer)
 async function ensureEngine() {
   if (workletReady) {
@@ -1112,7 +1117,7 @@ async function ensureEngine() {
       };
     });
 
-    sendSkode(buildFullSkScript(true, false), true);
+    sendAtomicScript(buildFullSkScript(true, false));
     startScope();
   })();
   return engineBooting;
@@ -1887,9 +1892,9 @@ function applyPresetData(p) {
   state.banks[3] = decodeBank(p.a4 || p.a1);
 
   if (workletReady) {
-    sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
-    sendSkode(buildFullSkScript(true, state.playing), true);
-    if (state.playing) sendSkode('/z 1 1', true);
+    const stopPrefix = '/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0\n';
+    const restartSuffix = state.playing ? `\n/z ${state.activeBank + 1} 1` : '';
+    sendAtomicScript(stopPrefix + buildFullSkScript(true, state.playing) + restartSuffix);
   }
   renderModuleTabs();
   renderVoiceHeader();
@@ -2159,19 +2164,24 @@ function bindEvents() {
     if (workletReady) sendSkode(buildSceneChainLines().join('\n'), true);
   };
 
+  let presetDebounce = null;
   $('presetSelect').onchange = (e) => {
-    const [kind, idxStr] = e.target.value.split(':');
-    const idx = Number(idxStr);
-    if (kind === 'factory') {
-      $('delPatBtn').style.display = 'none';
-      applyPresetData(PRESETS[idx]);
-    } else {
-      const list = getUserPatterns();
-      if (list[idx]) {
-        $('delPatBtn').style.display = '';
-        applyPresetData(list[idx]);
+    const val = e.target.value;
+    clearTimeout(presetDebounce);
+    presetDebounce = setTimeout(() => {
+      const [kind, idxStr] = val.split(':');
+      const idx = Number(idxStr);
+      if (kind === 'factory') {
+        $('delPatBtn').style.display = 'none';
+        applyPresetData(PRESETS[idx]);
+      } else {
+        const list = getUserPatterns();
+        if (list[idx]) {
+          $('delPatBtn').style.display = '';
+          applyPresetData(list[idx]);
+        }
       }
-    }
+    }, 55);
   };
 
   $('lockKitBtn').onclick = () => {
