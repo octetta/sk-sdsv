@@ -1,9 +1,11 @@
-VERSION := $(shell cat VERSION 2>/dev/null || echo 0.9.0)
+VERSION := $(shell cat VERSION 2>/dev/null || echo 0.9.1)
 ZIP := sk-sdsv-itch.zip
 PORT ?= 8080
 HTTPS_PORT ?= 8443
-SK3_DIR ?= $(HOME)/book/sk3
-SK3_WASM_DIR ?= $(SK3_DIR)/build_wasm
+SK3_VERSION ?= 7.4.2
+SK3_REPO ?= octetta/sk3
+SK3_WASM_URL ?= https://github.com/$(SK3_REPO)/releases/download/v$(SK3_VERSION)/skred-$(SK3_VERSION)-maxed-wasm.zip
+SK3_DIR ?=
 
 ITCH_FILES := \
 	index.html \
@@ -31,7 +33,7 @@ help:
 	@echo "  make check        Verify JS syntax and required assets"
 	@echo "  make serve        Serve locally over HTTP on port $(PORT)"
 	@echo "  make serve-https  Serve locally over self-signed HTTPS on port $(HTTPS_PORT)"
-	@echo "  make sync-wasm    Copy skred_worklet_* from $(SK3_WASM_DIR) (override SK3_DIR)"
+	@echo "  make sync-wasm    Download skred_worklet_* from $(SK3_REPO) v$(SK3_VERSION) release (or SK3_DIR=...)"
 	@echo "  make version      Print current VERSION"
 	@echo "  make clean        Remove $(ZIP)"
 
@@ -63,9 +65,18 @@ serve-https:
 	srv.serve_forever()"
 
 sync-wasm:
-	@test -f "$(SK3_WASM_DIR)/skred_worklet_engine.wasm" || { echo "Missing $(SK3_WASM_DIR)/skred_worklet_engine.wasm (set SK3_DIR=/path/to/sk3)"; exit 1; }
-	@cp "$(SK3_WASM_DIR)/skred_worklet_engine.js" "$(SK3_WASM_DIR)/skred_worklet_engine.wasm" "$(SK3_WASM_DIR)/skred_worklet_processor.js" .
-	@echo "Synced skred_worklet_* from $(SK3_WASM_DIR)"
+	@if [ -n "$(SK3_DIR)" ]; then \
+		test -f "$(SK3_DIR)/build_wasm/skred_worklet_engine.wasm" || { echo "Missing $(SK3_DIR)/build_wasm/skred_worklet_engine.wasm"; exit 1; }; \
+		cp "$(SK3_DIR)/build_wasm/skred_worklet_engine.js" "$(SK3_DIR)/build_wasm/skred_worklet_engine.wasm" "$(SK3_DIR)/build_wasm/skred_worklet_processor.js" .; \
+		echo "Synced skred_worklet_* from $(SK3_DIR)/build_wasm"; \
+	else \
+		tmpzip="/tmp/sk3-wasm-$(SK3_VERSION).zip"; \
+		echo "Downloading $(SK3_WASM_URL)..."; \
+		curl -fsSL "$(SK3_WASM_URL)" -o "$$tmpzip"; \
+		unzip -oqj "$$tmpzip" "*skred_worklet_engine.js" "*skred_worklet_engine.wasm" "*skred_worklet_processor.js" -d .; \
+		rm -f "$$tmpzip"; \
+		echo "Synced skred_worklet_* from $(SK3_REPO) v$(SK3_VERSION)"; \
+	fi
 
 clean:
 	@rm -f $(ZIP)
