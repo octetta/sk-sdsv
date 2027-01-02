@@ -3,7 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
-const SK_SDSV_BUILD = 'b12';
+const SK_SDSV_BUILD = 'b13';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
@@ -2441,7 +2441,7 @@ function bindEvents() {
     const hOpen = !!p.hackOpen;
     $('hackDrawer').hidden = !hOpen;
     $('hackToggleBtn').setAttribute('aria-expanded', String(hOpen));
-    $('hackToggleBtn').textContent = hOpen ? 'HACK / CIRCUIT BEND ▾' : 'HACK / CIRCUIT BEND ▸';
+    $('hackToggleBtn').textContent = hOpen ? 'GLOBAL / MIDI / KIT ▾' : 'GLOBAL / MIDI / KIT ▸';
 
     state.lockKit = !!p.lockKit;
     $('lockKitBtn').classList.toggle('active-amber', state.lockKit);
@@ -2489,7 +2489,7 @@ function bindEvents() {
     const open = $('hackDrawer').hidden;
     $('hackDrawer').hidden = !open;
     $('hackToggleBtn').setAttribute('aria-expanded', String(open));
-    $('hackToggleBtn').textContent = open ? 'HACK / CIRCUIT BEND ▾' : 'HACK / CIRCUIT BEND ▸';
+    $('hackToggleBtn').textContent = open ? 'GLOBAL / MIDI / KIT ▾' : 'GLOBAL / MIDI / KIT ▸';
     saveUiPrefs();
   };
   $('resetUiBtn').onclick = () => {
