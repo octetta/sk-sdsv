@@ -154,13 +154,13 @@ const PRESETS = [
       sy:  { 0: 41, 3: 41, 6: 44, 8: 43, 11: 39, 14: 38 }
     },
     a4: {
-      acc: 'x.x.x.x.x.x.x.xx',
-      flam:'....x.......x...',
+      acc: 'x.......x.......',
+      flam:'....x...........',
       bd:  'x...x...x.......',
-      sd:  '....A...x.x.A.x.',
+      sd:  '....A.......A...',
       ht:  'xx..............',
-      mt:  '..xx....xx......',
-      lt:  '....xxxx..xxxxAA',
+      mt:  '..xx....x.x.....',
+      lt:  '............xxAA',
       cy:  'x...x...x...x...',
       cr:  '............x...',
       sy:  { 0: 43, 4: 43, 8: 46, 12: 48, 14: 46 }
@@ -204,13 +204,13 @@ const PRESETS = [
       sy:  { 0: 41, 4: 41, 8: 43, 12: 48 }
     },
     a4: {
-      acc: 'x.x.x.x.x.x.x.x.',
-      flam:'........x.......',
+      acc: 'x.......x.......',
+      flam:'................',
       bd:  'x..x..x...x.....',
-      sd:  '....A.....x.A.x.',
+      sd:  '....A.......A...',
       ht:  'x.x.............',
       mt:  '....x.x.........',
-      lt:  '........AxAA....',
+      lt:  '........x.x.A...',
       cy:  'x.x.x.x.x.x.x...',
       sy:  { 0: 43, 4: 46, 8: 48, 12: 46, 14: 43 }
     }
@@ -222,24 +222,24 @@ const PRESETS = [
     mods: { humanize: 16, panLfo: 20, lfoSync: '1/8' },
     kit: { ht: { decay: 0.55, reverb: 38 }, mt: { decay: 0.62, reverb: 38 }, lt: { decay: 0.78, reverb: 40 } },
     a1: {
-      acc: 'x...x...x...x...',
-      flam:'............x...',
+      acc: 'x.......x.......',
+      flam:'................',
       bd:  'x.....x.x.......',
       sd:  '....A.......A...',
-      ht:  '..........Ax....',
-      mt:  '............Ax..',
+      ht:  '..........x.....',
+      mt:  '............x...',
       lt:  '..............Ax',
       cy:  'x.x.x.x.x.x.x.x.',
       cr:  '..............x.',
       sy:  { 0: 36, 6: 36, 8: 43, 12: 41 }
     },
     a2: {
-      acc: 'x...x...x...x...',
-      flam:'..............x.',
+      acc: 'x.......x.......',
+      flam:'....x...........',
       bd:  'x.....x.x..x....',
       sd:  '....A.......A...',
-      ht:  '..x.......Ax....',
-      mt:  '............Ax..',
+      ht:  '..x.......x.....',
+      mt:  '............x...',
       lt:  '..............AA',
       cy:  'x.x.x.x.x.x.x.x.',
       cr:  '......x.......x.',
@@ -607,12 +607,12 @@ const PRESETS = [
     },
     a2: {
       acc: 'x.x.x.x.x.x.x.x.',
-      flam:'....x.......x...',
+      flam:'................',
       bd:  'A...A...A...A...',
       sd:  '..A...A...A...A.',
       ht:  'Ax.Ax.Ax.Ax.....',
       mt:  '.Ax.Ax.Ax.Ax....',
-      lt:  '............AAAA',
+      lt:  '............x.AA',
       cy:  'xxxxxxxxxxxxxxxx',
       sy:  { 0: 48, 4: 60, 8: 43, 12: 36 }
     }
@@ -745,6 +745,7 @@ const state = {
   accentGain: 3.5,
   masterDb: -2.0,
   activeBank: 0,
+  cuedBank: null,
   chainMode: false,
   chainPos: 0,
   selectedMod: 0,
@@ -1092,12 +1093,13 @@ async function ensureEngine() {
                 sendStepMidiOut(evt.s);
               }
             } else if (evt.t === 17 && evt.p >= 0 && evt.p < BANKS) { // SCENE_CHANGE
+              state.cuedBank = null;
               if (state.activeBank !== evt.p) {
                 state.activeBank = evt.p;
-                updateBankButtons();
                 renderGrid();
                 renderStepKeys();
               }
+              updateBankButtons();
             }
           }
         }
@@ -1196,6 +1198,8 @@ async function togglePlay() {
     btn.textContent = 'START';
     btn.classList.remove('playing');
     sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
+    state.cuedBank = null;
+    updateBankButtons();
     state.playStep = -1;
     updatePlayheadUI(-1);
   }
@@ -1891,7 +1895,9 @@ function applyPresetData(p) {
 
 function updateBankButtons() {
   document.querySelectorAll('#bankGroup .btn-bank').forEach(btn => {
-    btn.classList.toggle('active', Number(btn.dataset.bank) === state.activeBank);
+    const b = Number(btn.dataset.bank);
+    btn.classList.toggle('active', b === state.activeBank);
+    btn.classList.toggle('cued', state.cuedBank !== null && b === state.cuedBank && b !== state.activeBank);
   });
 }
 
@@ -2126,9 +2132,16 @@ function bindEvents() {
 
   document.querySelectorAll('#bankGroup .btn-bank').forEach(btn => {
     btn.onclick = () => {
-      state.activeBank = Number(btn.dataset.bank);
+      const target = Number(btn.dataset.bank);
+      if (workletReady && state.playing && target !== state.activeBank) {
+        state.cuedBank = target;
+        updateBankButtons();
+        sendSkode(`scene/cue ${target}`, true);
+        return;
+      }
+      state.cuedBank = null;
+      state.activeBank = target;
       updateBankButtons();
-      if (workletReady && state.playing) sendSkode(`scene/cue ${state.activeBank}`, true);
       renderGrid();
       renderStepKeys();
     };
