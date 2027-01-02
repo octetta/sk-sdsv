@@ -3,7 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
-const SK_SDSV_BUILD = 'b10';
+const SK_SDSV_BUILD = 'b11';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
@@ -845,12 +845,12 @@ function modConfigLines(mod, params, kitPitch = 0) {
     lines.push(
       `voice ${mod.vTone} wave 6 amp ${params.toneLvl.toFixed(1)} ${cyFilt} ` +
       `${cyEnv}${revFm} ` +
-      `pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)} q 6 ` +
+      `pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)} crush 6 ` +
       `voice_link_gate ${mod.vNoise},${mod.vClick} voice_link_sync ${mod.vNoise},${mod.vClick}`,
       `voice ${mod.vTone} [${mod.code}_CYM] vt`,
       `voice ${mod.vNoise} wave 1 midi_note ${pitch} freq_ratio 1.47 amp ${(params.noiseLvl - 4).toFixed(1)} ` +
       `filter_mode 2,1 filter_freq 5400 filter_res 2.2 ` +
-      `${metalEnv} env 2 0.001 ${pDec.toFixed(3)} 0 0.02 pitch_env_depth ${params.bend.toFixed(2)} pan ${params.pan.toFixed(2)} q 6`,
+      `${metalEnv} env 2 0.001 ${pDec.toFixed(3)} 0 0.02 pitch_env_depth ${params.bend.toFixed(2)} pan ${params.pan.toFixed(2)} crush 6`,
       `voice ${mod.vNoise} [${mod.code}_METAL] vt`,
       `voice ${mod.vClick} wave 6 amp ${revClick.toFixed(1)} ` +
       `filter_mode 1,1 filter_freq ${mod.clickFreq} filter_res ${mod.clickRes} env 0 0.0005 0.006 0 0.002 ` +
@@ -936,11 +936,12 @@ function modFxLines(mod, params) {
   lines.push(`voice ${fxTarget} lfo FILT ${filtHz} ${filtChop} SQR lfo AMP ${ampHz} ${stutter} SQR`);
 
   const sh = Number(params.sampleHold || 0).toFixed(3);
-  const bcBits = crush > 0 ? Math.max(1, Math.round(12 - crush / 8.5)) : 0;
+  const bcBits = crush > 0 ? Math.max(1, Math.round(9 - crush / 12)) : 0;
   for (const v of [mod.vTone, mod.vNoise, mod.vClick]) {
     if (v < 0) continue;
     const vBc = (mod.id === 'cy' || mod.id === 'cr') && bcBits === 0 ? 6 : bcBits;
-    lines.push(`voice ${v} sample_hold ${sh} q ${vBc}`);
+    const crushCmd = vBc > 0 ? `crush ${vBc},1` : 'crush 0';
+    lines.push(`voice ${v} sample_hold ${sh} ${crushCmd}`);
   }
   return lines;
 }
