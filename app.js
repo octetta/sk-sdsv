@@ -926,6 +926,11 @@ function buildModsLines() {
   }
   lines.push(`voice 15 lfo PAN ${panHz} ${panDepth} SIN voice 21 lfo PAN ${panHz} ${panDepth} SIN voice 18 lfo PAN ${panHz} ${panDepth} SIN`);
   const sh = (m.sampleHold).toFixed(3);
+  const humAmt = ((m.humanize || 0) / 100).toFixed(2);
+  for (const v of [0, 3, 6, 9, 12, 15, 21]) {
+    lines.push(`voice ${v} humanize ${humAmt}`);
+  }
+  lines.push('voice 18 humanize 0');
   const bcBits = m.bitCrush > 0 ? Math.max(1, Math.round(14 - m.bitCrush / 8)) : 0;
   for (const v of ALL_DRUM_VOICES) {
     const vBc = ((v >= 15 && v <= 17) || (v >= 21 && v <= 23)) && bcBits === 0 ? 6 : bcBits;
@@ -934,7 +939,69 @@ function buildModsLines() {
   return lines;
 }
 
-function buildFullSkScript() {
+function buildMuteLines() {
+  const lines = [];
+  for (const m of MODULES) {
+    const muted = isModuleAudible(m.id) ? 0 : 1;
+    lines.push(`voice ${m.vTone} mute ${muted}`);
+    if (m.vNoise >= 0) lines.push(`voice ${m.vNoise} mute ${muted}`);
+    if (m.vClick >= 0) lines.push(`voice ${m.vClick} mute ${muted}`);
+  }
+  return lines;
+}
+
+function buildStepProgram(bankIdx, stepIdx) {
+  const bank = state.banks[bankIdx];
+  if (!bank) return '';
+  const isGlobalAcc = bank.acc[stepIdx];
+  const isFlam = bank.flam[stepIdx];
+  const toks = [];
+  for (const mod of MODULES) {
+    const st = bank.tracks[mod.id][stepIdx];
+    if (!st) continue;
+    const isAcc = isGlobalAcc || st === 2;
+    const vel = isAcc ? Math.min(1.25, 0.8 + state.accentGain * 0.07) : 0.78;
+    if (mod.id === 'sy') {
+      const note = Math.max(12, Math.min(108, (bank.syNotes[stepIdx] ?? state.kit.sy.pitch) + state.mods.kitPitch));
+      toks.push(`v${mod.vTone} n${note} l${vel.toFixed(2)} l1`);
+    } else {
+      toks.push(`v${mod.vTone} l${vel.toFixed(2)} l1`);
+      if (isFlam) toks.push(`~0.026 v${mod.vTone} l${(vel * 0.62).toFixed(2)} l1`);
+    }
+  }
+  return toks.join(' ');
+}
+
+function buildBankPatternLines(bankIdx) {
+  const patId = bankIdx + 1;
+  const lines = [
+    `y ${patId}`,
+    `yl ${state.steps}`,
+    `pat/swing ${state.swing}`,
+    'pattern_events 1'
+  ];
+  for (let s = 0; s < state.steps; s++) {
+    const prog = buildStepProgram(bankIdx, s);
+    lines.push(`[${prog}] ${s} x`);
+  }
+  return lines;
+}
+
+function buildSceneChainLines() {
+  const lines = [
+    '(1) scene/def 0',
+    '(2) scene/def 1',
+    '(3) scene/def 2',
+    '(4) scene/def 3'
+  ];
+  for (let i = 0; i < BANKS; i++) {
+    const next = state.chainMode ? (i + 1) % BANKS : i;
+    lines.push(`scene/chain ${i} ${state.chainMode ? 1 : 0} ${next}`);
+  }
+  return lines;
+}
+
+function buildFullSkScript(includePatterns = false) {
   const lines = [
     `// SK-SDSV v${SK_SDSV_VERSION} — Simmons SDS-V Skode Patch`,
     `tempo ${state.bpm}`,
@@ -947,6 +1014,13 @@ function buildFullSkScript() {
     lines.push(...modConfigLines(mod, state.kit[mod.id], state.mods.kitPitch));
   }
   lines.push(...buildModsLines());
+  lines.push(...buildMuteLines());
+  if (includePatterns) {
+    lines.push('// --- A1-A4 PATTERNS & SCENES ---');
+    for (let b = 0; b < BANKS; b++) lines.push(...buildBankPatternLines(b));
+    lines.push(...buildSceneChainLines());
+    lines.push(`scene/now ${state.activeBank}`);
+  }
   return lines.join('\n');
 }
 
@@ -1002,11 +1076,35 @@ async function ensureEngine() {
           msg.lines.forEach(l => appendRepl(typeof l === 'string' ? l : (l.text ?? JSON.stringify(l))));
         } else if (msg.type === 'log' && (msg.text || msg.line)) {
           appendRepl(msg.text || msg.line);
+        } else if (msg.type === 'events' && Array.isArray(msg.events)) {
+          for (const evt of msg.events) {
+            if (evt.t === 5) { // PATTERN_START (step 0)
+              if (state.playing) {
+                state.playStep = 0;
+                updatePlayheadUI(0);
+                sendStepMidiOut(0);
+              }
+            } else if (evt.t === 9) { // PATTERN_STEP
+              if (state.playing) {
+                state.playStep = evt.s;
+                updatePlayheadUI(evt.s);
+                sendStepMidiOut(evt.s);
+              }
+            } else if (evt.t === 17 && evt.p >= 0 && evt.p < BANKS) { // SCENE_CHANGE
+              if (state.activeBank !== evt.p) {
+                state.activeBank = evt.p;
+                updateBankButtons();
+                renderGrid();
+                renderStepKeys();
+              }
+            }
+          }
         }
       };
     });
 
-    sendSkode(buildFullSkScript());
+    sendSkode(buildFullSkScript(true), true);
+    if (!state.playing) sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
     startScope();
   })();
   return engineBooting;
@@ -1023,16 +1121,13 @@ function triggerModule(mod, velocity = 0.82, midiNoteOverride = null, delaySec =
   if (!workletReady) return;
   const v = mod.vTone;
   const prefix = delaySec > 0 ? `~${delaySec.toFixed(4)} ` : '';
-  const hum = mod.id === 'sy' ? 0 : (state.mods.humanize || 0) / 100;
-  const vel = hum > 0 ? Math.max(0.3, Math.min(1.28, velocity * (1 + (Math.random() - 0.5) * 0.44 * hum))) : velocity;
-  const detuneStr = hum > 0 ? ` detune ${Math.round((Math.random() - 0.5) * 70 * hum)}` : '';
   if (midiNoteOverride !== null && mod.id === 'sy') {
     const note = Math.max(12, Math.min(108, midiNoteOverride + state.mods.kitPitch));
-    sendSkode(`${prefix}voice ${v} midi_note ${note}${detuneStr} velocity ${vel.toFixed(2)} l1`);
+    sendSkode(`${prefix}voice ${v} midi_note ${note} velocity ${velocity.toFixed(2)} l1`);
   } else {
-    sendSkode(`${prefix}voice ${v}${detuneStr} velocity ${vel.toFixed(2)} l1`);
+    sendSkode(`${prefix}voice ${v} velocity ${velocity.toFixed(2)} l1`);
   }
-  sendMidiTrigger(mod, vel, midiNoteOverride);
+  sendMidiTrigger(mod, velocity, midiNoteOverride);
 }
 
 function sendMidiTrigger(mod, velocity, midiNoteOverride) {
@@ -1055,52 +1150,36 @@ function stepDurationSec(stepIdx) {
   return stepIdx % 2 === 0 ? base * (1 + sw * 2) : base * (1 - sw * 2);
 }
 
-function scheduleStep(stepIdx, delaySec = 0) {
+function syncStepToEngine(bankIdx, stepIdx) {
+  if (!workletReady) return;
+  const prog = buildStepProgram(bankIdx, stepIdx);
+  sendSkode(`y ${bankIdx + 1}\n[${prog}] ${stepIdx} x`, true);
+}
+
+function syncBankToEngine(bankIdx) {
+  if (!workletReady) return;
+  sendSkode(buildBankPatternLines(bankIdx).join('\n'), true);
+}
+
+function syncAllPatternsToEngine() {
+  if (!workletReady) return;
+  const lines = [];
+  for (let b = 0; b < BANKS; b++) lines.push(...buildBankPatternLines(b));
+  lines.push(...buildSceneChainLines());
+  sendSkode(lines.join('\n'), true);
+}
+
+function sendStepMidiOut(stepIdx) {
+  if (!state.midiOutPort) return;
   const bank = state.banks[state.activeBank];
   const isGlobalAcc = bank.acc[stepIdx];
-  const isFlam = bank.flam[stepIdx];
-  const firedIds = [];
-
   for (const mod of MODULES) {
     const st = bank.tracks[mod.id][stepIdx];
-    if (!st) continue;
-    if (!isModuleAudible(mod.id)) continue;
-    firedIds.push(mod.id);
+    if (!st || !isModuleAudible(mod.id)) continue;
     const isAcc = isGlobalAcc || st === 2;
     const vel = isAcc ? Math.min(1.25, 0.8 + state.accentGain * 0.07) : 0.78;
     const noteOverride = mod.id === 'sy' ? bank.syNotes[stepIdx] : null;
-    triggerModule(mod, vel, noteOverride, delaySec);
-    if (isFlam && mod.id !== 'sy') {
-      triggerModule(mod, vel * 0.62, noteOverride, delaySec + 0.026);
-    }
-  }
-  return firedIds;
-}
-
-function schedulerTick() {
-  if (!state.playing || !audioCtx) return;
-  while (nextStepTime < audioCtx.currentTime + 0.085) {
-    const step = currentStep;
-    const delaySec = Math.max(0, nextStepTime - audioCtx.currentTime);
-    scheduleStep(step, delaySec);
-    const visualDelayMs = delaySec * 1000;
-    setTimeout(() => {
-      if (!state.playing) return;
-      state.playStep = step;
-      updatePlayheadUI(step);
-    }, visualDelayMs);
-
-    nextStepTime += stepDurationSec(step);
-    currentStep++;
-    if (currentStep >= state.steps) {
-      currentStep = 0;
-      if (state.chainMode) {
-        state.activeBank = (state.activeBank + 1) % BANKS;
-        updateBankButtons();
-        renderGrid();
-        renderStepKeys();
-      }
-    }
+    sendMidiTrigger(mod, vel, noteOverride);
   }
 }
 
@@ -1111,13 +1190,12 @@ async function togglePlay() {
   if (state.playing) {
     btn.textContent = 'STOP';
     btn.classList.add('playing');
-    currentStep = 0;
-    nextStepTime = audioCtx.currentTime + 0.03;
-    schedTimer = setInterval(schedulerTick, 20);
+    syncAllPatternsToEngine();
+    sendSkode(`scene/now ${state.activeBank}`, true);
   } else {
     btn.textContent = 'START';
     btn.classList.remove('playing');
-    clearInterval(schedTimer);
+    sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
     state.playStep = -1;
     updatePlayheadUI(-1);
   }
@@ -1318,6 +1396,7 @@ function renderHexPads() {
         if (mod.id === 'sy' && bank.syNotes[state.playStep] === null) {
           bank.syNotes[state.playStep] = state.kit.sy.pitch;
         }
+        syncStepToEngine(state.activeBank, state.playStep);
         renderGrid();
         renderStepKeys();
       }
@@ -1509,6 +1588,7 @@ function renderGrid() {
       cell.dataset.step = s;
       cell.onclick = () => {
         mr.arr[s] = !mr.arr[s];
+        syncStepToEngine(state.activeBank, s);
         renderGrid();
         renderStepKeys();
       };
@@ -1593,6 +1673,7 @@ function handleCellClick(mod, mIdx, step, ev) {
     if (state.flamMode && bank.tracks[mod.id][step]) bank.flam[step] = true;
   }
   selectModule(mIdx, false);
+  syncStepToEngine(state.activeBank, step);
   renderGrid();
   renderStepKeys();
 }
@@ -1694,6 +1775,7 @@ function selectModule(idx, rerender = true) {
 function toggleMute(modId) {
   state.mutes[modId] = !state.mutes[modId];
   if (state.mutes[modId]) state.solos[modId] = false;
+  if (workletReady) sendSkode(buildMuteLines().join('\n'), true);
   renderModuleTabs();
   renderVoiceHeader();
   renderMixer();
@@ -1703,6 +1785,7 @@ function toggleMute(modId) {
 function toggleSolo(modId) {
   state.solos[modId] = !state.solos[modId];
   if (state.solos[modId]) state.mutes[modId] = false;
+  if (workletReady) sendSkode(buildMuteLines().join('\n'), true);
   renderModuleTabs();
   renderVoiceHeader();
   renderMixer();
@@ -1793,8 +1876,8 @@ function applyPresetData(p) {
   state.banks[3] = decodeBank(p.a4 || p.a1);
 
   if (workletReady) {
-    if (audioCtx) nextStepTime = Math.max(nextStepTime, audioCtx.currentTime + 0.035);
-    sendSkode(buildFullSkScript(), true);
+    sendSkode(buildFullSkScript(true), true);
+    if (!state.playing) sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
   }
   renderModuleTabs();
   renderVoiceHeader();
@@ -1813,7 +1896,7 @@ function updateBankButtons() {
 
 // WAV EXPORT (Offline stereo render using current pattern & WebAudio fallback or Skode)
 function exportSkFile() {
-  const blob = new Blob([buildFullSkScript()], { type: 'text/plain' });
+  const blob = new Blob([buildFullSkScript(true)], { type: 'text/plain' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `sk-sdsv-kit-${Date.now()}.sk`;
@@ -1886,8 +1969,8 @@ function bendKit() {
   }
 
   if (workletReady) {
-    if (audioCtx) nextStepTime = Math.max(nextStepTime, audioCtx.currentTime + 0.035);
-    sendSkode(buildFullSkScript(), true);
+    sendSkode(buildFullSkScript(true), true);
+    if (!state.playing) sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
   }
   renderSoundKnobs();
   renderHackKnobs();
@@ -2021,24 +2104,29 @@ function bindEvents() {
   };
   $('stepsSelect').onchange = (e) => {
     state.steps = Number(e.target.value);
-    if (currentStep >= state.steps) currentStep = 0;
+    if (workletReady) sendSkode(`y 1 yl ${state.steps} y 2 yl ${state.steps} y 3 yl ${state.steps} y 4 yl ${state.steps}`, true);
     renderGrid();
   };
-  $('shuffleSelect').onchange = (e) => { state.swing = Number(e.target.value); };
+  $('shuffleSelect').onchange = (e) => {
+    state.swing = Number(e.target.value);
+    if (workletReady) sendSkode(`y 1 pat/swing ${state.swing} y 2 pat/swing ${state.swing} y 3 pat/swing ${state.swing} y 4 pat/swing ${state.swing}`, true);
+  };
   $('accentSlider').oninput = (e) => {
     state.accentGain = Number(e.target.value);
     $('accentVal').textContent = `+${state.accentGain.toFixed(1)}`;
+    syncBankToEngine(state.activeBank);
   };
   $('masterSlider').oninput = (e) => {
     state.masterDb = Number(e.target.value);
     $('masterVal').textContent = `${state.masterDb.toFixed(1)} dB`;
-    if (workletReady) sendSkode(`V ${state.masterDb.toFixed(1)}`);
+    if (workletReady) sendSkode(`V ${state.masterDb.toFixed(1)}`, true);
   };
 
   document.querySelectorAll('#bankGroup .btn-bank').forEach(btn => {
     btn.onclick = () => {
       state.activeBank = Number(btn.dataset.bank);
       updateBankButtons();
+      if (workletReady && state.playing) sendSkode(`scene/cue ${state.activeBank}`, true);
       renderGrid();
       renderStepKeys();
     };
@@ -2046,6 +2134,7 @@ function bindEvents() {
   $('chainBtn').onclick = () => {
     state.chainMode = !state.chainMode;
     $('chainBtn').classList.toggle('active', state.chainMode);
+    if (workletReady) sendSkode(buildSceneChainLines().join('\n'), true);
   };
 
   $('presetSelect').onchange = (e) => {
@@ -2110,6 +2199,7 @@ function bindEvents() {
     state.undoClearSnapshot = JSON.parse(JSON.stringify(state.banks[state.activeBank]));
     state.banks[state.activeBank] = createBlankBank();
     $('undoClearBtn').style.display = '';
+    syncBankToEngine(state.activeBank);
     renderGrid();
     renderStepKeys();
     showToast('Bank cleared (UNDO available)');
@@ -2119,6 +2209,7 @@ function bindEvents() {
     state.banks[state.activeBank] = state.undoClearSnapshot;
     state.undoClearSnapshot = null;
     $('undoClearBtn').style.display = 'none';
+    syncBankToEngine(state.activeBank);
     renderGrid();
     renderStepKeys();
     showToast('Bank restored');
@@ -2127,10 +2218,11 @@ function bindEvents() {
   $('fillBtn').onclick = () => {
     const bank = state.banks[state.activeBank];
     for (let s = 0; s < state.steps; s++) {
-      if (s % 4 === 0) bank.tracks.bd[s] = true;
-      if (s % 8 === 4) bank.tracks.sd[s] = true;
-      if (s % 2 === 0) bank.tracks.cy[s] = true;
+      if (s % 4 === 0) bank.tracks.bd[s] = 1;
+      if (s % 8 === 4) bank.tracks.sd[s] = 1;
+      if (s % 2 === 0) bank.tracks.cy[s] = 1;
     }
+    syncBankToEngine(state.activeBank);
     renderGrid();
     renderStepKeys();
   };
@@ -2241,7 +2333,8 @@ function bindEvents() {
     setTimeout(() => $('triggerPadBtn').classList.remove('hit'), 90);
     triggerModule(mod, 0.95, mod.id === 'sy' ? state.kit.sy.pitch : null, 0);
     if (state.recording && state.playing && state.playStep >= 0) {
-      state.banks[state.activeBank].tracks[mod.id][state.playStep] = true;
+      state.banks[state.activeBank].tracks[mod.id][state.playStep] = 1;
+      syncStepToEngine(state.activeBank, state.playStep);
       renderGrid();
       renderStepKeys();
     }
@@ -2250,20 +2343,23 @@ function bindEvents() {
   $('soloBtn').onclick = () => toggleSolo(MODULES[state.selectedMod].id);
   $('clearRowBtn').onclick = () => {
     const mod = MODULES[state.selectedMod];
-    state.banks[state.activeBank].tracks[mod.id].fill(false);
+    state.banks[state.activeBank].tracks[mod.id].fill(0);
     if (mod.id === 'sy') state.banks[state.activeBank].syNotes.fill(null);
+    syncBankToEngine(state.activeBank);
     renderGrid();
     renderStepKeys();
   };
   $('fill18Btn').onclick = () => {
     const mod = MODULES[state.selectedMod];
-    for (let s = 0; s < state.steps; s++) state.banks[state.activeBank].tracks[mod.id][s] = s % 2 === 0;
+    for (let s = 0; s < state.steps; s++) state.banks[state.activeBank].tracks[mod.id][s] = s % 2 === 0 ? 1 : 0;
+    syncBankToEngine(state.activeBank);
     renderGrid();
     renderStepKeys();
   };
   $('fill116Btn').onclick = () => {
     const mod = MODULES[state.selectedMod];
-    for (let s = 0; s < state.steps; s++) state.banks[state.activeBank].tracks[mod.id][s] = true;
+    for (let s = 0; s < state.steps; s++) state.banks[state.activeBank].tracks[mod.id][s] = 1;
+    syncBankToEngine(state.activeBank);
     renderGrid();
     renderStepKeys();
   };
@@ -2272,7 +2368,8 @@ function bindEvents() {
     const k = 5;
     const n = state.steps;
     const arr = state.banks[state.activeBank].tracks[mod.id];
-    for (let i = 0; i < n; i++) arr[i] = ((i * k) % n) < k;
+    for (let i = 0; i < n; i++) arr[i] = ((i * k) % n) < k ? 1 : 0;
+    syncBankToEngine(state.activeBank);
     renderGrid();
     renderStepKeys();
   };
@@ -2305,8 +2402,8 @@ function bindEvents() {
     state.undoBendSnapshot = null;
     $('undoBendBtn').style.display = 'none';
     if (workletReady) {
-    if (audioCtx) nextStepTime = Math.max(nextStepTime, audioCtx.currentTime + 0.035);
-    sendSkode(buildFullSkScript(), true);
+    sendSkode(buildFullSkScript(true), true);
+    if (!state.playing) sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
   }
     renderSoundKnobs();
     renderHackKnobs();
@@ -2317,8 +2414,8 @@ function bindEvents() {
     $('reverbTypeSelect').value = String(state.mods.reverbType);
     $('lfoSyncSelect').value = state.mods.lfoSync;
     if (workletReady) {
-    if (audioCtx) nextStepTime = Math.max(nextStepTime, audioCtx.currentTime + 0.035);
-    sendSkode(buildFullSkScript(), true);
+    sendSkode(buildFullSkScript(true), true);
+    if (!state.playing) sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
   }
     renderHackKnobs();
     showToast('Circuit mods reset');
@@ -2330,8 +2427,8 @@ function bindEvents() {
     state.crMode = 'crash';
     $('reverbTypeSelect').value = String(state.mods.reverbType);
     if (workletReady) {
-    if (audioCtx) nextStepTime = Math.max(nextStepTime, audioCtx.currentTime + 0.035);
-    sendSkode(buildFullSkScript(), true);
+    sendSkode(buildFullSkScript(true), true);
+    if (!state.playing) sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
   }
     renderSoundKnobs();
     renderMixer();
@@ -2379,8 +2476,8 @@ function bindEvents() {
     );
   };
   $('replDumpSkBtn').onclick = () => {
-    appendRepl('--- SKODE (.SK) DUMP ---');
-    appendRepl(buildFullSkScript());
+    appendRepl('--- SKODE (.SK) FULL SONG & KIT DUMP ---');
+    appendRepl(buildFullSkScript(true));
   };
   $('replForm').onsubmit = async (e) => {
     e.preventDefault();
@@ -2420,6 +2517,7 @@ function bindEvents() {
         }
         if (state.recording && state.playing && state.playStep >= 0) {
           state.banks[state.activeBank].tracks[mod.id][state.playStep] = 1;
+          syncStepToEngine(state.activeBank, state.playStep);
           renderGrid();
           renderStepKeys();
         }

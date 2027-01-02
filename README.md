@@ -25,9 +25,11 @@ Each drum module links **3 `sk3` voices** so a single `velocity <v> l1` trigger 
 | **CR** (Crash / Rev Cym) | `v21, v22, v23` | `wave 6` `bc6` (`Crash` or `Rev Cym` FM bandpass) | `wave 1` square (`freq_ratio 1.47`, `bc6`) | `wave 6` bandpass (`8600 Hz`, `6ms`) |
 | **SY** (Synth / Efex) | `v18` | `wave 2` (saw) + low-pass (`filter_mode 0,1`) + per-step `midi_note` | — | — |
 
-### 2. Sample-Accurate Scheduling (`~delay`) & Per-Instrument Accent
-- WebAudio `audioCtx.currentTime` lookahead prefixes each trigger with `~<seconds>` (e.g. `~0.0450 voice 0 velocity 0.85 l1`) for sample-accurate timing inside the worklet.
-- Steps support both the global `ACCENT` track and **per-instrument accents** (`ACCENT MODE` or `Shift+Click`), plus **HUMANIZE** (`detune` + velocity micro-variation).
+### 2. Native `sk3` Patterns, Scenes, Swing & Humanize
+- **Sample-Accurate `pat` & `scene` Engine:** Banks `A1–A4` compile into `sk3` patterns (`y 1..4`, `yl <steps>`, `pat/swing <pct>`, `pattern_events 1`, `[...] <step> x`) and scenes (`scene/def 0..3`, `scene/chain`).
+- **Control-Plane Event Sync:** The UI playhead, `A1–A4` `CHAIN` indicator, `REC` step placement, and WebMIDI Out stay locked to `sk3` via `PATTERN_START` (`t === 5`), `PATTERN_STEP` (`t === 9`), and `SCENE_CHANGE` (`t === 17`) events—with zero JS `setInterval` timer.
+- **Voice-Level `humanize`:** `BD–CR` use `sk3`'s native `voice <v> humanize <amt>` on `l1` triggers while `SY` stays pitch-accurate (`humanize 0`).
+- **Full Standalone `.SK` Export:** `EXPORT .SK` writes the complete Simmons kit **plus** all four `A1–A4` patterns, `pat/swing`, and `scene/chain` arrangement—playable directly in `sk3` CLI or `skred-web`.
 
 ### 3. Tempo-Synced Modulation & Circuit Bending
 - **LFO WOBBLE**, **FILT CHOP**, **STUTTER**, and **PAN LFO** (`lfo PITCH/FILT/AMP/PAN`) — run free in Hz or locked to tempo via **LFO SYNC** (`1/4`, `1/8`, `1/16`, `1/8T`).
