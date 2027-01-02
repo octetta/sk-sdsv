@@ -3,7 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
-const SK_SDSV_BUILD = 'b3';
+const SK_SDSV_BUILD = 'b4';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
