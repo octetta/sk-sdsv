@@ -130,9 +130,12 @@
       <!-- ACTIVE MODULE HEADER + HEX PAD + QUICK ACTIONS -->
       <div class="voice-strip">
         <div class="voice-identity">
-          <button type="button" class="hex-pad" id="triggerPadBtn" title="Trigger selected module (or press T)">
-            <span class="hex-pad-inner" id="triggerPadLabel">BD</span>
-          </button>
+          <div class="pad-led-wrap">
+            <span class="pad-led" id="activePadLed" title="Triggers when active module fires"></span>
+            <button type="button" class="hex-pad" id="triggerPadBtn" title="Trigger selected module (or press T)">
+              <span class="hex-pad-inner" id="triggerPadLabel">BD</span>
+            </button>
+          </div>
           <div class="voice-meta">
             <div class="voice-title" id="voiceTitle">BD — BASS DRUM</div>
             <div class="voice-sub" id="voiceSub">Analog Triangle + Filtered Noise + 6ms Click</div>

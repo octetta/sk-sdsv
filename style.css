@@ -424,6 +424,25 @@ html, body {
     gap: 8px;
   }
 }
+.pad-led-wrap,
+.perf-hex-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.pad-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3a1717;
+  border: 1px solid #1f0d0d;
+  transition: background 0.04s, box-shadow 0.04s;
+}
+.pad-led.lit {
+  background: #ef4444;
+  box-shadow: 0 0 6px #ef4444;
+}
 .perf-hex-pad {
   aspect-ratio: 1.08 / 1;
   width: 100%;

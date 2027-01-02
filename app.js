@@ -3,7 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
-const SK_SDSV_BUILD = 'b2';
+const SK_SDSV_BUILD = 'b3';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
@@ -1096,12 +1096,14 @@ async function ensureEngine() {
               if (state.playing) {
                 state.playStep = 0;
                 updatePlayheadUI(0);
+                flashPadLedsForStep(0);
                 sendStepMidiOut(0);
               }
             } else if (evt.t === 9) { // PATTERN_STEP
               if (state.playing) {
                 state.playStep = evt.s;
                 updatePlayheadUI(evt.s);
+                flashPadLedsForStep(evt.s);
                 sendStepMidiOut(evt.s);
               }
             } else if (evt.t === 17 && evt.p >= 0 && evt.p < BANKS) { // SCENE_CHANGE
@@ -1181,6 +1183,27 @@ function syncAllPatternsToEngine() {
   for (let b = 0; b < BANKS; b++) lines.push(...buildBankPatternLines(b));
   lines.push(...buildSceneChainLines());
   sendSkode(lines.join('\n'), true);
+}
+
+function flashPadLedsForStep(stepIdx) {
+  const bank = state.banks[state.activeBank];
+  if (!bank) return;
+  const activeId = MODULES[state.selectedMod].id;
+  for (const mod of MODULES) {
+    if (!bank.tracks[mod.id][stepIdx] || !isModuleAudible(mod.id)) continue;
+    const led = document.querySelector(`[data-pad-led="${mod.id}"]`);
+    if (led) {
+      led.classList.add('lit');
+      setTimeout(() => led.classList.remove('lit'), 85);
+    }
+    if (mod.id === activeId) {
+      const aLed = $('activePadLed');
+      if (aLed) {
+        aLed.classList.add('lit');
+        setTimeout(() => aLed.classList.remove('lit'), 85);
+      }
+    }
+  }
 }
 
 function sendStepMidiOut(stepIdx) {
@@ -1375,6 +1398,12 @@ function renderHexPads() {
   if (!grid) return;
   grid.innerHTML = '';
   MODULES.forEach((mod, idx) => {
+    const slot = document.createElement('div');
+    slot.className = 'perf-hex-slot';
+    const led = document.createElement('span');
+    led.className = 'pad-led';
+    led.dataset.padLed = mod.id;
+
     const pad = document.createElement('button');
     pad.type = 'button';
     pad.className = `perf-hex-pad mod-${mod.id}`;
@@ -1418,7 +1447,8 @@ function renderHexPads() {
       }
     });
 
-    grid.appendChild(pad);
+    slot.append(led, pad);
+    grid.appendChild(slot);
   });
 }
 
