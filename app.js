@@ -3,7 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
-const SK_SDSV_BUILD = 'b4';
+const SK_SDSV_BUILD = 'b5';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
@@ -1136,14 +1136,15 @@ function isModuleAudible(modId) {
 function triggerModule(mod, velocity = 0.82, midiNoteOverride = null, delaySec = 0) {
   if (!workletReady) return;
   const v = mod.vTone;
+  const vel = Math.max(0.05, Math.min(1.25, velocity));
   const prefix = delaySec > 0 ? `~${delaySec.toFixed(4)} ` : '';
   if (midiNoteOverride !== null && mod.id === 'sy') {
     const note = Math.max(12, Math.min(108, midiNoteOverride + state.mods.kitPitch));
-    sendSkode(`${prefix}voice ${v} midi_note ${note} velocity ${velocity.toFixed(2)} l1`);
+    sendSkode(`${prefix}voice ${v} midi_note ${note} l${vel.toFixed(2)}`);
   } else {
-    sendSkode(`${prefix}voice ${v} velocity ${velocity.toFixed(2)} l1`);
+    sendSkode(`${prefix}voice ${v} l${vel.toFixed(2)}`);
   }
-  sendMidiTrigger(mod, velocity, midiNoteOverride);
+  sendMidiTrigger(mod, vel, midiNoteOverride);
 }
 
 function sendMidiTrigger(mod, velocity, midiNoteOverride) {
@@ -1345,6 +1346,8 @@ function syncModuleParam(mod, key, val) {
     sendSkode(code);
   } else if (key === 'toneLvl') {
     sendSkode(`voice ${mod.vTone} amp ${val.toFixed(1)}`);
+    const padVol = document.querySelector(`.pad-vol-slider[data-pad-vol="${mod.id}"]`);
+    if (padVol && Number(padVol.value) !== val) padVol.value = val;
   } else if (key === 'noiseLvl' && mod.vNoise >= 0) {
     const db = (mod.id === 'cy' || mod.id === 'cr') ? val - 4 : val;
     sendSkode(`voice ${mod.vNoise} amp ${db.toFixed(1)}`);
@@ -1393,6 +1396,12 @@ function renderModuleTabs() {
   });
 }
 
+function padVelocityFromPointer(pad, clientY) {
+  const rect = pad.getBoundingClientRect();
+  const relY = Math.max(0, Math.min(1, (clientY - rect.top) / (rect.height || 1)));
+  return +(0.22 + relY * 0.78).toFixed(2);
+}
+
 function renderHexPads() {
   const grid = $('hexPadsGrid');
   if (!grid) return;
@@ -1426,9 +1435,7 @@ function renderHexPads() {
     pad.addEventListener('pointerdown', async (e) => {
       e.preventDefault();
       await ensureEngine();
-      const rect = pad.getBoundingClientRect();
-      const relY = Math.max(0, Math.min(1, (e.clientY - rect.top) / (rect.height || 1)));
-      const vel = +(0.52 + relY * 0.63).toFixed(2);
+      const vel = padVelocityFromPointer(pad, e.clientY);
 
       pad.classList.add('hit');
       setTimeout(() => pad.classList.remove('hit'), 95);
@@ -1437,7 +1444,7 @@ function renderHexPads() {
       if (state.recording && state.playing && state.playStep >= 0) {
         const bank = state.banks[state.activeBank];
         bank.tracks[mod.id][state.playStep] = 1;
-        if (vel > 0.98) bank.tracks[mod.id][state.playStep] = 2;
+        if (vel > 0.85) bank.tracks[mod.id][state.playStep] = 2;
         if (mod.id === 'sy' && bank.syNotes[state.playStep] === null) {
           bank.syNotes[state.playStep] = state.kit.sy.pitch;
         }
@@ -1447,7 +1454,24 @@ function renderHexPads() {
       }
     });
 
-    slot.append(led, pad);
+    const vol = document.createElement('input');
+    vol.type = 'range';
+    vol.className = 'pad-vol-slider';
+    vol.dataset.padVol = mod.id;
+    vol.min = -36;
+    vol.max = 6;
+    vol.step = 0.5;
+    vol.value = state.kit[mod.id].toneLvl;
+    vol.title = `${mod.code} Level (${state.kit[mod.id].toneLvl.toFixed(1)} dB)`;
+    vol.addEventListener('input', () => {
+      const v = Number(vol.value);
+      vol.title = `${mod.code} Level (${v >= 0 ? '+' : ''}${v.toFixed(1)} dB)`;
+      syncModuleParam(mod, 'toneLvl', v);
+      if (idx === state.selectedMod) renderSoundKnobs();
+      renderMixer();
+    });
+
+    slot.append(led, pad, vol);
     grid.appendChild(slot);
   });
 }
@@ -2391,18 +2415,29 @@ function bindEvents() {
   };
 
   // Pad & Voice actions
-  $('triggerPadBtn').onclick = async () => {
+  async function fireActivePad(vel) {
     await ensureEngine();
     const mod = MODULES[state.selectedMod];
     $('triggerPadBtn').classList.add('hit');
     setTimeout(() => $('triggerPadBtn').classList.remove('hit'), 90);
-    triggerModule(mod, 0.95, mod.id === 'sy' ? state.kit.sy.pitch : null, 0);
+    triggerModule(mod, vel, mod.id === 'sy' ? state.kit.sy.pitch : null, 0);
     if (state.recording && state.playing && state.playStep >= 0) {
-      state.banks[state.activeBank].tracks[mod.id][state.playStep] = 1;
+      state.banks[state.activeBank].tracks[mod.id][state.playStep] = vel > 0.85 ? 2 : 1;
       syncStepToEngine(state.activeBank, state.playStep);
       renderGrid();
       renderStepKeys();
     }
+  }
+  $('triggerPadBtn').onpointerdown = (e) => {
+    e.currentTarget._ptrVel = true;
+    fireActivePad(padVelocityFromPointer(e.currentTarget, e.clientY));
+  };
+  $('triggerPadBtn').onclick = () => {
+    if ($('triggerPadBtn')._ptrVel) {
+      $('triggerPadBtn')._ptrVel = false;
+      return;
+    }
+    fireActivePad(0.85);
   };
   $('muteBtn').onclick = () => toggleMute(MODULES[state.selectedMod].id);
   $('soloBtn').onclick = () => toggleSolo(MODULES[state.selectedMod].id);
