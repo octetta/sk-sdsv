@@ -3,7 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
-const SK_SDSV_BUILD = 'b6';
+const SK_SDSV_BUILD = 'b7';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
@@ -1452,20 +1452,7 @@ function renderHexPads() {
       }
     });
 
-    const volKnob = createKnob({
-      label: 'LVL',
-      min: -36, max: 6, step: 0.5,
-      value: state.kit[mod.id].toneLvl,
-      defaultVal: mod.defaults.toneLvl,
-      format: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)}`,
-      onInput: (v) => {
-        syncModuleParam(mod, 'toneLvl', v);
-        if (idx === state.selectedMod) renderSoundKnobs();
-        renderMixer();
-      }
-    });
-
-    slot.append(led, pad, volKnob);
+    slot.append(led, pad);
     grid.appendChild(slot);
   });
 }
@@ -1489,7 +1476,6 @@ function renderMixer() {
       onInput: (v) => {
         syncModuleParam(m, 'toneLvl', v);
         if (idx === state.selectedMod) renderSoundKnobs();
-        renderHexPads();
       }
     });
 

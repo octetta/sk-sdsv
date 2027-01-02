@@ -437,26 +437,6 @@ html, body {
   align-items: center;
   gap: 4px;
 }
-.perf-hex-slot .knob-wrap {
-  gap: 2px;
-  margin-top: 2px;
-}
-.perf-hex-slot .knob-lbl {
-  font-size: 8.5px;
-  line-height: 1;
-}
-.perf-hex-slot .knob-dial {
-  width: 30px;
-  height: 30px;
-}
-.perf-hex-slot .knob-dial::after {
-  top: 3px;
-  height: 9px;
-  transform-origin: 50% 12px;
-}
-.perf-hex-slot .knob-val {
-  font-size: 9px;
-}
 .pad-led {
   position: absolute;
   top: 2px;
