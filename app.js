@@ -3,7 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
-const SK_SDSV_BUILD = 'b11';
+const SK_SDSV_BUILD = 'b12';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
@@ -736,7 +736,14 @@ function decodeBank(raw) {
 
 function defaultKit() {
   const k = {};
-  for (const m of MODULES) k[m.id] = { ...m.defaults, ...MOD_FX_DEFAULTS };
+  for (const m of MODULES) {
+    k[m.id] = {
+      ...m.defaults,
+      ...MOD_FX_DEFAULTS,
+      res: m.defaults.res ?? m.noiseRes ?? 1.0,
+      filtMode: (m.id === 'cy' || m.id === 'cr') ? '2,1' : '1,1'
+    };
+  }
   return k;
 }
 
@@ -814,10 +821,11 @@ function modConfigLines(mod, params, kitPitch = 0) {
   if (mod.id === 'sy') {
     const syW = state.syWave ?? mod.toneWave;
     const syRes = params.res ?? 1.8;
+    const syFm = params.filtMode || '1,1';
     lines.push(
       `voice ${mod.vTone} wave ${syW} midi_note ${pitch} amp ${params.toneLvl.toFixed(1)} ` +
       `env 0 0.002 ${dec.toFixed(3)} 0 0.03 env 2 0.001 ${pDec.toFixed(3)} 0 0.02 pitch_env_depth ${params.bend.toFixed(2)} ` +
-      `filter_mode 0,1 filter_freq ${Math.round(params.noiseTone)} filter_res ${syRes.toFixed(2)} filter_env_depth ${Math.round(params.sweep)} ` +
+      `filter_mode ${syFm} filter_freq ${Math.round(params.noiseTone)} filter_res ${syRes.toFixed(2)} filter_env_depth ${Math.round(params.sweep)} ` +
       `env 1 0.001 ${fDec.toFixed(3)} 0 0.02 pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)}`,
       `voice ${mod.vTone} [${mod.code} ${mod.name}] vt`
     );
@@ -837,10 +845,12 @@ function modConfigLines(mod, params, kitPitch = 0) {
       : mode === 'crash'
         ? `env 0 0.002 ${Math.max(0.28, nDec).toFixed(3)} 0 0.04`
         : `env 0 0.001 ${nDec.toFixed(3)} 0 0.015`;
+    const cyFm = mode === 'rev' ? '1,1' : (params.filtMode || '2,1');
+    const cyRes = mode === 'rev' ? Math.max(2.4, params.res ?? mod.noiseRes) : (params.res ?? mod.noiseRes);
     const cyFilt = mode === 'rev'
-      ? `filter_mode 1,1 filter_freq ${Math.min(5800, Math.round(params.noiseTone))} filter_res 2.4 filter_env_depth ${Math.max(2400, Math.round(params.sweep))}`
-      : `filter_mode 2,1 filter_freq ${Math.round(params.noiseTone)} filter_res ${mod.noiseRes} filter_env_depth ${Math.round(params.sweep)}`;
-    const revFm = mode === 'rev' ? ` freq_mod_mode 2 freq_mod ${mod.vNoise},320,0` : '';
+      ? `filter_mode ${cyFm} filter_freq ${Math.min(5800, Math.round(params.noiseTone))} filter_res ${cyRes.toFixed(2)} filter_env_depth ${Math.max(2400, Math.round(params.sweep))}`
+      : `filter_mode ${cyFm} filter_freq ${Math.round(params.noiseTone)} filter_res ${cyRes.toFixed(2)} filter_env_depth ${Math.round(params.sweep)}`;
+    const revFm = mode === 'rev' ? ` freq_mod_mode 2 freq_mod ${mod.vNoise},320,0` : ' freq_mod_mode 0';
     const revClick = mode === 'rev' ? -36 : params.clickLvl;
     lines.push(
       `voice ${mod.vTone} wave 6 amp ${params.toneLvl.toFixed(1)} ${cyFilt} ` +
@@ -868,10 +878,11 @@ function modConfigLines(mod, params, kitPitch = 0) {
   );
 
   // Noise voice
-  const noiseMode = mod.id === 'cy' ? '2,1' : '1,1';
+  const noiseMode = params.filtMode || '1,1';
+  const noiseRes = params.res ?? mod.noiseRes;
   lines.push(
     `voice ${mod.vNoise} wave 6 amp ${params.noiseLvl.toFixed(1)} ` +
-    `filter_mode ${noiseMode} filter_freq ${Math.round(params.noiseTone)} filter_res ${mod.noiseRes} ` +
+    `filter_mode ${noiseMode} filter_freq ${Math.round(params.noiseTone)} filter_res ${noiseRes.toFixed(2)} ` +
     `env 0 0.001 ${nDec.toFixed(3)} 0 0.02 env 1 0.001 ${fDec.toFixed(3)} 0 0.02 filter_env_depth ${Math.round(params.sweep)} ` +
     `pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)}`,
     `voice ${mod.vNoise} [${mod.code}_NOISE] vt`
@@ -1387,8 +1398,12 @@ function syncModuleParam(mod, key, val) {
   } else if (key === 'sweep') {
     const target = (mod.id === 'cy' || mod.id === 'cr' || mod.vNoise < 0) ? mod.vTone : mod.vNoise;
     sendSkode(`voice ${target} filter_env_depth ${Math.round(val)}`);
-  } else if (key === 'res' && mod.id === 'sy') {
-    sendSkode(`voice ${mod.vTone} filter_res ${val.toFixed(2)}`);
+  } else if (key === 'res') {
+    const target = (mod.id === 'cy' || mod.id === 'cr' || mod.vNoise < 0) ? mod.vTone : mod.vNoise;
+    sendSkode(`voice ${target} filter_res ${val.toFixed(2)}`);
+  } else if (key === 'filtMode') {
+    const target = (mod.id === 'cy' || mod.id === 'cr' || mod.vNoise < 0) ? mod.vTone : mod.vNoise;
+    sendSkode(`voice ${target} filter_mode ${val}`);
   } else if (key === 'clickLvl' && mod.vClick >= 0) {
     sendSkode(`voice ${mod.vClick} amp ${val.toFixed(1)}`);
   } else if (key === 'pan') {
@@ -1582,16 +1597,37 @@ function renderSoundKnobs() {
     }));
   }
 
+  bank.appendChild(createKnob({
+    label: 'RESO',
+    min: 0.5, max: 8.0, step: 0.1,
+    value: p.res ?? mod.noiseRes ?? 1.0,
+    defaultVal: d.res ?? mod.noiseRes ?? 1.0,
+    skMod: true,
+    format: v => v.toFixed(1),
+    onInput: (v) => syncModuleParam(mod, 'res', v)
+  }));
+
+  const fmWrap = document.createElement('div');
+  fmWrap.className = 'knob-wrap knob-sk';
+  const fmLbl = document.createElement('div');
+  fmLbl.className = 'knob-lbl';
+  fmLbl.textContent = 'FILT MODE';
+  const fmSel = document.createElement('select');
+  fmSel.className = 'sy-scale-select';
+  fmSel.style.marginTop = '10px';
+  fmSel.innerHTML =
+    '<option value="1,1">LP Driven</option>' +
+    '<option value="2,1">HP Driven</option>' +
+    '<option value="3,1">BP Driven</option>' +
+    '<option value="4,1">Notch</option>' +
+    '<option value="1,2">LP Scream</option>' +
+    '<option value="3,2">BP Scream</option>';
+  fmSel.value = p.filtMode || ((mod.id === 'cy' || mod.id === 'cr') ? '2,1' : '1,1');
+  fmSel.onchange = () => syncModuleParam(mod, 'filtMode', fmSel.value);
+  fmWrap.append(fmLbl, fmSel);
+  bank.appendChild(fmWrap);
+
   if (mod.id === 'sy') {
-    bank.appendChild(createKnob({
-      label: 'RESO',
-      min: 0.5, max: 8.0, step: 0.1,
-      value: p.res ?? 1.8,
-      defaultVal: 1.8,
-      skMod: true,
-      format: v => v.toFixed(1),
-      onInput: (v) => syncModuleParam(mod, 'res', v)
-    }));
     const wWrap = document.createElement('div');
     wWrap.className = 'knob-wrap';
     const wLbl = document.createElement('div');
@@ -2062,6 +2098,9 @@ function bendSingleModule(mod) {
   k.clang = Math.random() < 0.55 ? Math.round(Math.random() * 320) : 0;
   k.sampleHold = Math.random() < 0.45 ? +(Math.random() * 0.35).toFixed(2) : 0;
   k.bitCrush = Math.random() < 0.45 ? Math.round(Math.random() * 55) : 0;
+  k.res = +(0.8 + Math.random() * 5.2).toFixed(1);
+  const fms = ['1,1', '2,1', '3,1', '1,2', '3,2'];
+  k.filtMode = fms[Math.floor(Math.random() * fms.length)];
 }
 
 function bendKit() {
