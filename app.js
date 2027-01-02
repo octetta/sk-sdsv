@@ -3,7 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
-const SK_SDSV_BUILD = 'b1';
+const SK_SDSV_BUILD = 'b2';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
@@ -1205,7 +1205,7 @@ async function togglePlay() {
     btn.textContent = 'STOP';
     btn.classList.add('playing');
     syncAllPatternsToEngine();
-    sendSkode(`scene/now ${state.activeBank}\n/z ${state.activeBank + 1} 1`, true);
+    sendSkode(`tempo ${state.bpm}\nZ!\nscene/now ${state.activeBank}\n/z ${state.activeBank + 1} 1`, true);
   } else {
     btn.textContent = 'START';
     btn.classList.remove('playing');
@@ -1895,7 +1895,7 @@ function applyPresetData(p) {
   state.banks[3] = decodeBank(p.a4 || p.a1);
 
   if (workletReady) {
-    const stopPrefix = '/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0\nZ!\n';
+    const stopPrefix = `/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0\ntempo ${state.bpm}\nZ!\n`;
     const restartSuffix = state.playing ? `\n/z ${state.activeBank + 1} 1` : '';
     sendAtomicScript(stopPrefix + buildFullSkScript(true, state.playing) + restartSuffix);
   }
