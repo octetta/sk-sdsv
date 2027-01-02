@@ -1001,7 +1001,7 @@ function buildSceneChainLines() {
   return lines;
 }
 
-function buildFullSkScript(includePatterns = false) {
+function buildFullSkScript(includePatterns = false, forExport = false) {
   const lines = [
     `// SK-SDSV v${SK_SDSV_VERSION} — Simmons SDS-V Skode Patch`,
     `tempo ${state.bpm}`,
@@ -1019,7 +1019,8 @@ function buildFullSkScript(includePatterns = false) {
     lines.push('// --- A1-A4 PATTERNS & SCENES ---');
     for (let b = 0; b < BANKS; b++) lines.push(...buildBankPatternLines(b));
     lines.push(...buildSceneChainLines());
-    lines.push(`scene/now ${state.activeBank}`);
+    lines.push(`y ${state.activeBank + 1}`);
+    if (forExport) lines.push(`scene/now ${state.activeBank}`);
   }
   return lines.join('\n');
 }
@@ -1103,8 +1104,7 @@ async function ensureEngine() {
       };
     });
 
-    sendSkode(buildFullSkScript(true), true);
-    if (!state.playing) sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
+    sendSkode(buildFullSkScript(true, false), true);
     startScope();
   })();
   return engineBooting;
@@ -1191,7 +1191,7 @@ async function togglePlay() {
     btn.textContent = 'STOP';
     btn.classList.add('playing');
     syncAllPatternsToEngine();
-    sendSkode(`scene/now ${state.activeBank}`, true);
+    sendSkode(`scene/now ${state.activeBank}\n/z ${state.activeBank + 1} 1`, true);
   } else {
     btn.textContent = 'START';
     btn.classList.remove('playing');
@@ -1876,8 +1876,9 @@ function applyPresetData(p) {
   state.banks[3] = decodeBank(p.a4 || p.a1);
 
   if (workletReady) {
-    sendSkode(buildFullSkScript(true), true);
-    if (!state.playing) sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
+    sendSkode(buildFullSkScript(true, state.playing), true);
+    if (state.playing) sendSkode(`/z ${state.activeBank + 1} 1`, true);
+    else sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
   }
   renderModuleTabs();
   renderVoiceHeader();
@@ -1896,7 +1897,7 @@ function updateBankButtons() {
 
 // WAV EXPORT (Offline stereo render using current pattern & WebAudio fallback or Skode)
 function exportSkFile() {
-  const blob = new Blob([buildFullSkScript(true)], { type: 'text/plain' });
+  const blob = new Blob([buildFullSkScript(true, true)], { type: 'text/plain' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `sk-sdsv-kit-${Date.now()}.sk`;
@@ -1969,8 +1970,9 @@ function bendKit() {
   }
 
   if (workletReady) {
-    sendSkode(buildFullSkScript(true), true);
-    if (!state.playing) sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
+    sendSkode(buildFullSkScript(true, state.playing), true);
+    if (state.playing) sendSkode(`/z ${state.activeBank + 1} 1`, true);
+    else sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
   }
   renderSoundKnobs();
   renderHackKnobs();
@@ -2402,8 +2404,9 @@ function bindEvents() {
     state.undoBendSnapshot = null;
     $('undoBendBtn').style.display = 'none';
     if (workletReady) {
-    sendSkode(buildFullSkScript(true), true);
-    if (!state.playing) sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
+    sendSkode(buildFullSkScript(true, state.playing), true);
+    if (state.playing) sendSkode(`/z ${state.activeBank + 1} 1`, true);
+    else sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
   }
     renderSoundKnobs();
     renderHackKnobs();
@@ -2414,8 +2417,9 @@ function bindEvents() {
     $('reverbTypeSelect').value = String(state.mods.reverbType);
     $('lfoSyncSelect').value = state.mods.lfoSync;
     if (workletReady) {
-    sendSkode(buildFullSkScript(true), true);
-    if (!state.playing) sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
+    sendSkode(buildFullSkScript(true, state.playing), true);
+    if (state.playing) sendSkode(`/z ${state.activeBank + 1} 1`, true);
+    else sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
   }
     renderHackKnobs();
     showToast('Circuit mods reset');
@@ -2427,8 +2431,9 @@ function bindEvents() {
     state.crMode = 'crash';
     $('reverbTypeSelect').value = String(state.mods.reverbType);
     if (workletReady) {
-    sendSkode(buildFullSkScript(true), true);
-    if (!state.playing) sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
+    sendSkode(buildFullSkScript(true, state.playing), true);
+    if (state.playing) sendSkode(`/z ${state.activeBank + 1} 1`, true);
+    else sendSkode('/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0', true);
   }
     renderSoundKnobs();
     renderMixer();
@@ -2477,7 +2482,7 @@ function bindEvents() {
   };
   $('replDumpSkBtn').onclick = () => {
     appendRepl('--- SKODE (.SK) FULL SONG & KIT DUMP ---');
-    appendRepl(buildFullSkScript(true));
+    appendRepl(buildFullSkScript(true, true));
   };
   $('replForm').onsubmit = async (e) => {
     e.preventDefault();
