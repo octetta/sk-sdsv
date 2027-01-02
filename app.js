@@ -3,7 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
-const SK_SDSV_BUILD = 'b7';
+const SK_SDSV_BUILD = 'b8';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
@@ -1340,7 +1340,9 @@ function syncModuleParam(mod, key, val) {
     const nDec = Math.max(0.03, dec * (mod.noiseRatio || 0.55));
     const fDec = Math.max(0.02, nDec * 0.58);
     let code = `voice ${mod.vTone} env 0 0.001 ${dec.toFixed(3)} 0 0.02 env 2 0.001 ${pDec.toFixed(3)} 0 0.02`;
-    if (mod.vNoise >= 0) {
+    if (mod.id === 'sy') {
+      code += ` env 1 0.001 ${fDec.toFixed(3)} 0 0.02`;
+    } else if (mod.vNoise >= 0) {
       code += `\nvoice ${mod.vNoise} env 0 0.001 ${nDec.toFixed(3)} 0 0.02 env 1 0.001 ${fDec.toFixed(3)} 0 0.02`;
     }
     sendSkode(code);
@@ -1522,6 +1524,7 @@ function renderSoundKnobs() {
 
   for (const def of defs) {
     if (mod.id === 'sy' && (def.key === 'noiseLvl' || def.key === 'clickLvl')) continue;
+    if (mod.id === 'cr' && state.crMode === 'rev' && def.key === 'clickLvl') continue;
     const lbl = (mod.id === 'sy' && def.key === 'noiseTone') ? 'CUTOFF HZ' : def.label;
     bank.appendChild(createKnob({
       label: lbl,
@@ -1576,6 +1579,7 @@ function renderSoundKnobs() {
     sel.onchange = () => {
       state.crMode = sel.value;
       if (workletReady) sendSkode(modConfigLines(mod, state.kit.cr, state.mods.kitPitch).join('\n'));
+      renderSoundKnobs();
       showToast(`CR mode: ${sel.options[sel.selectedIndex].text}`);
     };
     modeWrap.append(lbl, sel);
