@@ -3,7 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
-const SK_SDSV_BUILD = 'b14';
+const SK_SDSV_BUILD = 'b15';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
@@ -758,6 +758,8 @@ const state = {
   activeBank: 0,
   cuedBank: null,
   chainMode: false,
+  chainOrder: [0, 1, 2, 3],
+  chainPos: 0,
   chainPos: 0,
   selectedMod: 0,
   accentMode: false,
@@ -1036,6 +1038,22 @@ function buildBankPatternLines(bankIdx) {
   return lines;
 }
 
+function parseChainOrder(str) {
+  const out = [];
+  const re = /[Aa]?([1-4])/g;
+  let m;
+  while ((m = re.exec(String(str || ''))) !== null && out.length < 16) {
+    out.push(Number(m[1]) - 1);
+  }
+  return out.length ? out : [0, 1, 2, 3];
+}
+
+function formatChainOrder(arr) {
+  return (Array.isArray(arr) && arr.length ? arr : [0, 1, 2, 3])
+    .map(i => `A${i + 1}`)
+    .join(' ');
+}
+
 function buildSceneChainLines() {
   const lines = [
     '(1) scene/def 0',
@@ -1043,8 +1061,20 @@ function buildSceneChainLines() {
     '(3) scene/def 2',
     '(4) scene/def 3'
   ];
+  const order = state.chainOrder && state.chainOrder.length ? state.chainOrder : [0, 1, 2, 3];
+  const curPos = state.chainPos % order.length;
+  const curScene = order[curPos];
+  const nextScene = order[(curPos + 1) % order.length];
   for (let i = 0; i < BANKS; i++) {
-    const next = state.chainMode ? (i + 1) % BANKS : i;
+    let next = i;
+    if (state.chainMode) {
+      if (i === curScene) {
+        next = nextScene;
+      } else {
+        const idx = order.indexOf(i);
+        next = idx >= 0 ? order[(idx + 1) % order.length] : (i + 1) % BANKS;
+      }
+    }
     lines.push(`scene/chain ${i} ${state.chainMode ? 1 : 0} ${next}`);
   }
   return lines;
@@ -1139,6 +1169,16 @@ async function ensureEngine() {
                 updatePlayheadUI(0);
                 flashPadLedsForStep(0);
                 sendStepMidiOut(0);
+                if (state.chainMode && state.chainOrder.length) {
+                  const curPos = state.chainPos % state.chainOrder.length;
+                  const curScene = state.chainOrder[curPos];
+                  const nextPos = (curPos + 1) % state.chainOrder.length;
+                  const nextScene = state.chainOrder[nextPos];
+                  sendSkode(`scene/chain ${curScene} 1 ${nextScene}`, true);
+                  state.chainPos = nextPos;
+                  state.cuedBank = nextScene !== curScene ? nextScene : null;
+                  updateBankButtons();
+                }
               }
             } else if (evt.t === 9) { // PATTERN_STEP
               if (state.playing) {
@@ -1269,6 +1309,8 @@ async function togglePlay() {
   if (state.playing) {
     btn.textContent = 'STOP';
     btn.classList.add('playing');
+    const idx = state.chainOrder.indexOf(state.activeBank);
+    state.chainPos = idx >= 0 ? idx : 0;
     syncAllPatternsToEngine();
     sendSkode(`tempo ${state.bpm}\nZ!\nscene/now ${state.activeBank}\n/z ${state.activeBank + 1} 1`, true);
   } else {
@@ -2007,6 +2049,9 @@ function applyPresetData(p) {
 
   state.activeBank = 0;
   state.cuedBank = null;
+  state.chainOrder = Array.isArray(p.chainOrder) && p.chainOrder.length ? p.chainOrder : [0, 1, 2, 3];
+  state.chainPos = 0;
+  if ($('chainOrderInput')) $('chainOrderInput').value = formatChainOrder(state.chainOrder);
   state.playStep = -1;
   updatePlayheadUI(-1);
   updateBankButtons();
@@ -2165,6 +2210,7 @@ function encodeShareHash() {
     bpm: state.bpm,
     steps: state.steps,
     swing: state.swing,
+    chainOrder: state.chainOrder,
     kit: state.kit,
     mods: state.mods,
     banks: state.banks.map(encodeBank)
@@ -2189,6 +2235,7 @@ function tryLoadFromHash() {
       }
     }
     if (raw.mods) state.mods = { ...DEFAULT_MODS, ...raw.mods };
+    if (Array.isArray(raw.chainOrder) && raw.chainOrder.length) state.chainOrder = raw.chainOrder;
     if (Array.isArray(raw.banks)) state.banks = raw.banks.map(decodeBank);
     return true;
   } catch {
@@ -2302,7 +2349,18 @@ function bindEvents() {
   $('chainBtn').onclick = () => {
     state.chainMode = !state.chainMode;
     $('chainBtn').classList.toggle('active', state.chainMode);
+    if (state.chainMode) {
+      const idx = state.chainOrder.indexOf(state.activeBank);
+      state.chainPos = idx >= 0 ? idx : 0;
+    }
     if (workletReady) sendSkode(buildSceneChainLines().join('\n'), true);
+  };
+  $('chainOrderInput').onchange = () => {
+    state.chainOrder = parseChainOrder($('chainOrderInput').value);
+    $('chainOrderInput').value = formatChainOrder(state.chainOrder);
+    state.chainPos = 0;
+    if (state.chainMode && workletReady) sendSkode(buildSceneChainLines().join('\n'), true);
+    showToast(`Chain: ${$('chainOrderInput').value}`);
   };
 
   let presetDebounce = null;
@@ -2348,6 +2406,7 @@ function bindEvents() {
       bpm: state.bpm,
       swing: state.swing,
       steps: state.steps,
+      chainOrder: [...state.chainOrder],
       crMode: state.crMode,
       syWave: state.syWave,
       syActive: !state.mutes.sy,
