@@ -3,7 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
-const SK_SDSV_BUILD = 'b8';
+const SK_SDSV_BUILD = 'b9';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
@@ -99,15 +99,18 @@ function midiToName(n) {
   return NOTE_NAMES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
 }
 
-const DEFAULT_MODS = {
+const MOD_FX_DEFAULTS = {
   wobble: 0,
   filtChop: 0,
   noiseStutter: 0,
-  panLfo: 0,
   clang: 0,
+  bitCrush: 0
+};
+
+const DEFAULT_MODS = {
+  panLfo: 0,
   clangRatio: 1.41,
   sampleHold: 0,
-  bitCrush: 0,
   humanize: 0,
   kitPitch: 0,
   reverbType: 1,
@@ -733,7 +736,7 @@ function decodeBank(raw) {
 
 function defaultKit() {
   const k = {};
-  for (const m of MODULES) k[m.id] = { ...m.defaults };
+  for (const m of MODULES) k[m.id] = { ...m.defaults, ...MOD_FX_DEFAULTS };
   return k;
 }
 
@@ -823,7 +826,7 @@ function modConfigLines(mod, params, kitPitch = 0) {
 
   if (mod.id === 'cy' || mod.id === 'cr') {
     const mode = mod.id === 'cr' ? state.crMode : 'hat';
-    const revAtk = Math.min(0.20, Math.max(0.09, dec * 0.25));
+    const revAtk = Math.min(1.25, Math.max(0.09, dec * 0.85));
     const cyEnv = mode === 'rev'
       ? `env 0 ${revAtk.toFixed(3)} 0.015 0 0.015 env 1 ${revAtk.toFixed(3)} 0.015 0 0.015`
       : mode === 'crash'
@@ -896,6 +899,52 @@ function syncedLfoHz(freeHz) {
   return freeHz;
 }
 
+function modFxLines(mod, params) {
+  const m = state.mods;
+  const lines = [];
+  const filtHz = syncedLfoHz(40).toFixed(2);
+  const ampHz = syncedLfoHz(35).toFixed(2);
+  const panHz = syncedLfoHz(2.4).toFixed(2);
+  const panDepth = (m.panLfo / 100).toFixed(2);
+  const wobble = Number(params.wobble || 0);
+  const clang = Math.round(params.clang || 0);
+  const filtChop = Math.round(params.filtChop || 0);
+  const stutter = Math.round(params.noiseStutter || 0);
+  const crush = Number(params.bitCrush || 0);
+
+  const pitchTarget = (mod.id === 'cy' || mod.id === 'cr') ? mod.vNoise : mod.vTone;
+  lines.push(`voice ${pitchTarget} lfo PITCH 27.5 ${wobble.toFixed(2)} SIN`);
+  lines.push(`voice ${mod.vTone} lfo PAN ${panHz} ${panDepth} SIN`);
+
+  if (mod.id === 'sy') {
+    if (clang > 0) {
+      lines.push(`voice ${mod.vTone} freq_mod_mode 2 freq_mod 20,${clang},0 voice_link_gate 20 voice_link_sync 20`);
+    } else {
+      lines.push(`voice ${mod.vTone} freq_mod_mode 0 voice_link_gate -1 voice_link_sync -1`);
+    }
+  } else {
+    if (clang > 0) {
+      lines.push(`voice ${pitchTarget} freq_mod_mode 2 freq_mod 20,${clang},0`);
+      lines.push(`voice ${mod.vTone} voice_link_gate ${mod.vNoise},${mod.vClick},20 voice_link_sync ${mod.vNoise},${mod.vClick},20`);
+    } else {
+      lines.push(`voice ${pitchTarget} freq_mod_mode 0`);
+      lines.push(`voice ${mod.vTone} voice_link_gate ${mod.vNoise},${mod.vClick} voice_link_sync ${mod.vNoise},${mod.vClick}`);
+    }
+  }
+
+  const fxTarget = (mod.vNoise >= 0 && mod.id !== 'cy' && mod.id !== 'cr') ? mod.vNoise : mod.vTone;
+  lines.push(`voice ${fxTarget} lfo FILT ${filtHz} ${filtChop} SQR lfo AMP ${ampHz} ${stutter} SQR`);
+
+  const sh = (m.sampleHold || 0).toFixed(3);
+  const bcBits = crush > 0 ? Math.max(1, Math.round(14 - crush / 8)) : 0;
+  for (const v of [mod.vTone, mod.vNoise, mod.vClick]) {
+    if (v < 0) continue;
+    const vBc = (mod.id === 'cy' || mod.id === 'cr') && bcBits === 0 ? 6 : bcBits;
+    lines.push(`voice ${v} sample_hold ${sh} bc${vBc}`);
+  }
+  return lines;
+}
+
 let lastReverbType = -1;
 function buildModsLines() {
   const m = state.mods;
@@ -909,34 +958,14 @@ function buildModsLines() {
   }
   lines.push(`V ${state.masterDb.toFixed(1)}`);
 
-  const filtHz = syncedLfoHz(40).toFixed(2);
-  const ampHz = syncedLfoHz(35).toFixed(2);
-  const panHz = syncedLfoHz(2.4).toFixed(2);
-  const panDepth = (m.panLfo / 100).toFixed(2);
-
-  const toneList = [0, 3, 6, 9, 12];
-  for (const v of toneList) {
-    lines.push(`voice ${v} lfo PITCH 27.5 ${m.wobble.toFixed(2)} SIN lfo PAN ${panHz} ${panDepth} SIN`);
-    if (m.clang > 0) {
-      lines.push(`voice ${v} freq_mod_mode 2 freq_mod 20,${Math.round(m.clang)},0 voice_link_gate ${v + 1},${v + 2},20 voice_link_sync ${v + 1},${v + 2},20`);
-    } else {
-      lines.push(`voice ${v} freq_mod_mode 0 voice_link_gate ${v + 1},${v + 2} voice_link_sync ${v + 1},${v + 2}`);
-    }
-  }
-  for (const v of [1, 4, 7, 10, 13]) {
-    lines.push(`voice ${v} lfo FILT ${filtHz} ${Math.round(m.filtChop)} SQR lfo AMP ${ampHz} ${Math.round(m.noiseStutter)} SQR`);
-  }
-  lines.push(`voice 15 lfo PAN ${panHz} ${panDepth} SIN voice 21 lfo PAN ${panHz} ${panDepth} SIN voice 18 lfo PAN ${panHz} ${panDepth} SIN`);
-  const sh = (m.sampleHold).toFixed(3);
   const humAmt = ((m.humanize || 0) / 100).toFixed(2);
   for (const v of [0, 3, 6, 9, 12, 15, 21]) {
     lines.push(`voice ${v} humanize ${humAmt}`);
   }
   lines.push('voice 18 humanize 0');
-  const bcBits = m.bitCrush > 0 ? Math.max(1, Math.round(14 - m.bitCrush / 8)) : 0;
-  for (const v of ALL_DRUM_VOICES) {
-    const vBc = ((v >= 15 && v <= 17) || (v >= 21 && v <= 23)) && bcBits === 0 ? 6 : bcBits;
-    lines.push(`voice ${v} sample_hold ${sh} bc${vBc}`);
+
+  for (const mod of MODULES) {
+    lines.push(...modFxLines(mod, state.kit[mod.id]));
   }
   return lines;
 }
@@ -1242,9 +1271,9 @@ async function togglePlay() {
 }
 
 // KNOB FACTORY (with 55ms delta-only throttled updates, optional release-only, + dblclick reset)
-function createKnob({ label, min, max, step = 1, value, defaultVal, format, onReleaseOnly = false, onInput }) {
+function createKnob({ label, min, max, step = 1, value, defaultVal, format, onReleaseOnly = false, skMod = false, onInput }) {
   const wrap = document.createElement('div');
-  wrap.className = 'knob-wrap';
+  wrap.className = skMod ? 'knob-wrap knob-sk' : 'knob-wrap';
 
   const lbl = document.createElement('div');
   lbl.className = 'knob-lbl';
@@ -1376,6 +1405,8 @@ function syncModuleParam(mod, key, val) {
     let code = `voice ${mod.vTone} reverb ${r}`;
     if (mod.vNoise >= 0) code += ` voice ${mod.vNoise} reverb ${r}`;
     sendSkode(code);
+  } else if (key === 'wobble' || key === 'filtChop' || key === 'noiseStutter' || key === 'clang' || key === 'bitCrush') {
+    sendSkode(modFxLines(mod, state.kit[mod.id]).join('\n'));
   }
 }
 
@@ -1511,29 +1542,41 @@ function renderSoundKnobs() {
   const defs = [
     { key: 'pitch', label: 'PITCH', min: 18, max: 88, step: 1, fmt: v => midiToName(v) },
     { key: 'bend', label: 'BEND', min: -4, max: 8, step: 0.05, releaseOnly: true, fmt: v => `${v >= 0 ? '+' : ''}${v.toFixed(2)}o` },
-    { key: 'decay', label: 'DECAY', min: 0.04, max: 1.4, step: 0.01, releaseOnly: true, fmt: v => `${v.toFixed(2)}s` },
+    { key: 'decay', label: (mod.id === 'cr' && state.crMode === 'rev') ? 'SWELL' : 'DECAY', min: 0.04, max: 1.4, step: 0.01, releaseOnly: true, fmt: v => `${v.toFixed(2)}s` },
     { key: 'toneLvl', label: 'TONE LVL', min: -36, max: 6, step: 0.5, fmt: v => `${v.toFixed(1)}dB` },
     { key: 'noiseLvl', label: 'NOISE LVL', min: -36, max: 6, step: 0.5, fmt: v => `${v.toFixed(1)}dB` },
     { key: 'noiseTone', label: 'NOISE HZ', min: 180, max: 11000, step: 20, fmt: v => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}` },
     { key: 'sweep', label: 'SWEEP', min: 0, max: 5000, step: 25, releaseOnly: true, fmt: v => `${Math.round(v)}` },
     { key: 'clickLvl', label: 'CLICK LVL', min: -36, max: 0, step: 0.5, fmt: v => `${v.toFixed(1)}dB` },
     { key: 'pan', label: 'PAN', min: -1, max: 1, step: 0.05, fmt: v => Math.abs(v) < 0.04 ? 'C' : (v < 0 ? `L${Math.round(-v * 100)}` : `R${Math.round(v * 100)}`) },
-    { key: 'chorus', label: 'CHORUS', min: 0, max: 100, step: 1, fmt: v => `${Math.round(v)}%` },
-    { key: 'reverb', label: 'REVERB', min: 0, max: 100, step: 1, fmt: v => `${Math.round(v)}%` }
+    { key: 'chorus', label: 'CHORUS', min: 0, max: 100, step: 1, skMod: true, fmt: v => `${Math.round(v)}%` },
+    { key: 'reverb', label: 'REVERB', min: 0, max: 100, step: 1, skMod: true, fmt: v => `${Math.round(v)}%` },
+    { key: 'clang', label: 'FM CLANG', min: 0, max: 450, step: 5, skMod: true, fmt: v => `${Math.round(v)}` },
+    { key: 'bitCrush', label: 'BIT CRUSH', min: 0, max: 90, step: 1, skMod: true, fmt: v => `${Math.round(v)}%` },
+    { key: 'wobble', label: 'LFO WOBBLE', min: 0, max: 36, step: 0.5, skMod: true, fmt: v => `${v.toFixed(1)}` },
+    { key: 'filtChop', label: 'FILT CHOP', min: 0, max: 3200, step: 25, skMod: true, fmt: v => `${Math.round(v)}` },
+    { key: 'noiseStutter', label: 'STUTTER', min: 0, max: 24, step: 0.5, skMod: true, fmt: v => `${v.toFixed(1)}dB` }
   ];
 
   for (const def of defs) {
     if (mod.id === 'sy' && (def.key === 'noiseLvl' || def.key === 'clickLvl')) continue;
     if (mod.id === 'cr' && state.crMode === 'rev' && def.key === 'clickLvl') continue;
     const lbl = (mod.id === 'sy' && def.key === 'noiseTone') ? 'CUTOFF HZ' : def.label;
+    const val = p[def.key] ?? d[def.key] ?? 0;
+    const defVal = d[def.key] ?? 0;
     bank.appendChild(createKnob({
       label: lbl,
       min: def.min, max: def.max, step: def.step,
-      value: p[def.key],
-      defaultVal: d[def.key],
+      value: val,
+      defaultVal: defVal,
       format: def.fmt,
       onReleaseOnly: !!def.releaseOnly,
-      onInput: (v) => syncModuleParam(mod, def.key, v)
+      skMod: !!def.skMod,
+      onInput: (v) => {
+        syncModuleParam(mod, def.key, v);
+        if (def.key === 'toneLvl') renderMixer();
+        if (mod.id === 'sy' && def.key === 'pitch') renderHexPads();
+      }
     }));
   }
 
@@ -1543,6 +1586,7 @@ function renderSoundKnobs() {
       min: 0.5, max: 8.0, step: 0.1,
       value: p.res ?? 1.8,
       defaultVal: 1.8,
+      skMod: true,
       format: v => v.toFixed(1),
       onInput: (v) => syncModuleParam(mod, 'res', v)
     }));
@@ -1782,14 +1826,9 @@ function renderHackKnobs() {
   const row = $('hackKnobsRow');
   row.innerHTML = '';
   const defs = [
-    { key: 'wobble', label: 'LFO WOBBLE', min: 0, max: 36, step: 0.5, fmt: v => `${v.toFixed(1)}` },
-    { key: 'filtChop', label: 'FILT CHOP', min: 0, max: 3200, step: 25, fmt: v => `${Math.round(v)}` },
-    { key: 'noiseStutter', label: 'STUTTER', min: 0, max: 24, step: 0.5, fmt: v => `${v.toFixed(1)}dB` },
     { key: 'panLfo', label: 'PAN LFO', min: 0, max: 100, step: 1, fmt: v => `${Math.round(v)}%` },
-    { key: 'clang', label: 'FM CLANG', min: 0, max: 450, step: 5, fmt: v => `${Math.round(v)}` },
     { key: 'clangRatio', label: 'CLANG RATIO', min: 0.5, max: 4.0, step: 0.05, fmt: v => `${v.toFixed(2)}x` },
     { key: 'sampleHold', label: 'STARVE S&H', min: 0, max: 0.8, step: 0.01, fmt: v => `${v.toFixed(2)}` },
-    { key: 'bitCrush', label: 'BIT CRUSH', min: 0, max: 90, step: 1, fmt: v => `${Math.round(v)}%` },
     { key: 'humanize', label: 'HUMANIZE', min: 0, max: 100, step: 1, fmt: v => `${Math.round(v)}%` },
     { key: 'kitPitch', label: 'KIT PITCH', min: -12, max: 12, step: 1, fmt: v => `${v >= 0 ? '+' : ''}${v}st` }
   ];
@@ -1800,6 +1839,7 @@ function renderHackKnobs() {
       min: def.min, max: def.max, step: def.step,
       value: state.mods[def.key],
       defaultVal: DEFAULT_MODS[def.key],
+      skMod: true,
       format: def.fmt,
       onInput: (v) => {
         state.mods[def.key] = v;
@@ -1901,12 +1941,22 @@ function applyPresetData(p) {
 
   if (!state.lockKit) {
     state.kit = defaultKit();
+    if (p.mods) {
+      for (const m of MODULES) {
+        for (const fxKey of Object.keys(MOD_FX_DEFAULTS)) {
+          if (p.mods[fxKey] !== undefined) state.kit[m.id][fxKey] = p.mods[fxKey];
+        }
+      }
+    }
     if (p.kit) {
       for (const [mid, overrides] of Object.entries(p.kit)) {
         if (state.kit[mid]) Object.assign(state.kit[mid], overrides);
       }
     }
-    state.mods = { ...DEFAULT_MODS, ...(p.mods || {}) };
+    state.mods = { ...DEFAULT_MODS };
+    for (const k of Object.keys(DEFAULT_MODS)) {
+      if (p.mods && p.mods[k] !== undefined) state.mods[k] = p.mods[k];
+    }
     $('reverbTypeSelect').value = String(state.mods.reverbType);
     $('lfoSyncSelect').value = state.mods.lfoSync || 'free';
     state.crMode = p.crMode || 'crash';
@@ -2001,8 +2051,15 @@ function bendSingleModule(mod) {
   const k = state.kit[mod.id];
   k.pitch = Math.max(20, Math.min(82, k.pitch + Math.round((Math.random() - 0.5) * 18)));
   k.bend = +(Math.random() * 5.5 + 0.4).toFixed(2);
+  k.decay = +(0.08 + Math.random() * 0.72).toFixed(2);
+  k.toneLvl = Math.max(-10, Math.min(2, +(k.toneLvl + (Math.random() - 0.5) * 4).toFixed(1)));
   k.noiseTone = Math.round(300 + Math.random() * 7500);
   k.sweep = Math.round(Math.random() * 4200);
+  k.wobble = Math.random() < 0.55 ? +(Math.random() * 20).toFixed(1) : 0;
+  k.filtChop = Math.random() < 0.5 ? Math.round(Math.random() * 2200) : 0;
+  k.noiseStutter = Math.random() < 0.45 ? +(Math.random() * 14).toFixed(1) : 0;
+  k.clang = Math.random() < 0.55 ? Math.round(Math.random() * 320) : 0;
+  k.bitCrush = Math.random() < 0.45 ? Math.round(Math.random() * 55) : 0;
 }
 
 function bendKit() {
@@ -2014,11 +2071,8 @@ function bendKit() {
   const target = $('bendTargetSelect')?.value || 'all';
 
   if (target === 'all' || target === 'mods') {
-    state.mods.wobble = +(Math.random() * 24).toFixed(1);
-    state.mods.filtChop = Math.round(Math.random() * 2400);
-    state.mods.noiseStutter = +(Math.random() * 14).toFixed(1);
-    state.mods.clang = Math.round(Math.random() * 340);
     state.mods.sampleHold = +(Math.random() * 0.35).toFixed(2);
+    state.mods.panLfo = Math.round(Math.random() * 60);
   }
   if (target === 'all') {
     MODULES.forEach(bendSingleModule);
@@ -2088,7 +2142,12 @@ function tryLoadFromHash() {
     state.bpm = raw.bpm || 122;
     state.steps = raw.steps || 16;
     state.swing = raw.swing || 54;
-    if (raw.kit) state.kit = raw.kit;
+    if (raw.kit) {
+      state.kit = defaultKit();
+      for (const [mid, overrides] of Object.entries(raw.kit)) {
+        if (state.kit[mid]) Object.assign(state.kit[mid], overrides);
+      }
+    }
     if (raw.mods) state.mods = { ...DEFAULT_MODS, ...raw.mods };
     if (Array.isArray(raw.banks)) state.banks = raw.banks.map(decodeBank);
     return true;
@@ -2479,6 +2538,41 @@ function bindEvents() {
     if (workletReady) sendSkode(`reverb ${state.mods.reverbType} 0.22 0.35 0.42`);
   };
   $('midiChSelect').onchange = (e) => { state.midiCh = Number(e.target.value); };
+  $('modBendBtn').onclick = async () => {
+    await ensureEngine();
+    const mod = MODULES[state.selectedMod];
+    state.undoBendSnapshot = {
+      kit: JSON.parse(JSON.stringify(state.kit)),
+      mods: { ...state.mods }
+    };
+    $('undoBendBtn').style.display = '';
+    bendSingleModule(mod);
+    if (workletReady) {
+      sendSkode([
+        ...modConfigLines(mod, state.kit[mod.id], state.mods.kitPitch),
+        ...modFxLines(mod, state.kit[mod.id])
+      ].join('\n'));
+    }
+    renderSoundKnobs();
+    renderMixer();
+    triggerModule(mod, 0.9, mod.id === 'sy' ? state.kit.sy.pitch : null, 0);
+    showToast(`Bent ${mod.code}!`);
+  };
+  $('modResetBtn').onclick = async () => {
+    await ensureEngine();
+    const mod = MODULES[state.selectedMod];
+    state.kit[mod.id] = { ...mod.defaults, ...MOD_FX_DEFAULTS };
+    if (workletReady) {
+      sendSkode([
+        ...modConfigLines(mod, state.kit[mod.id], state.mods.kitPitch),
+        ...modFxLines(mod, state.kit[mod.id])
+      ].join('\n'));
+    }
+    renderSoundKnobs();
+    renderMixer();
+    triggerModule(mod, 0.85, mod.id === 'sy' ? state.kit.sy.pitch : null, 0);
+    showToast(`${mod.code} reset to factory`);
+  };
   $('bendKitBtn').onclick = bendKit;
   $('undoBendBtn').onclick = () => {
     if (!state.undoBendSnapshot) return;

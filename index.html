@@ -155,7 +155,13 @@
 
       <!-- MODULE SYNTH KNOB PANEL (SIMMONS SDS-V MODULE FACEPLATE) -->
       <div class="sound-drawer" id="soundDrawer" hidden>
-        <div class="module-tabs sound-module-tabs" id="moduleTabs"></div>
+        <div class="sound-drawer-top">
+          <div class="module-tabs sound-module-tabs" id="moduleTabs"></div>
+          <div class="sound-mod-actions">
+            <button type="button" class="btn btn-sk-bend" id="modBendBtn" title="Randomize this module's sound &amp; SK-SDSV bends">BEND!</button>
+            <button type="button" class="btn btn-util" id="modResetBtn" title="Reset this module to factory defaults">RST</button>
+          </div>
+        </div>
         <div class="knob-bank" id="soundKnobBank"></div>
       </div>
     </section>
