@@ -1880,6 +1880,8 @@ function applyPresetData(p) {
 
   state.activeBank = 0;
   state.cuedBank = null;
+  state.playStep = -1;
+  updatePlayheadUI(-1);
   updateBankButtons();
   state.undoClearSnapshot = null;
   $('undoClearBtn').style.display = 'none';
@@ -1892,7 +1894,7 @@ function applyPresetData(p) {
   state.banks[3] = decodeBank(p.a4 || p.a1);
 
   if (workletReady) {
-    const stopPrefix = '/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0\n';
+    const stopPrefix = '/z 1 0\n/z 2 0\n/z 3 0\n/z 4 0\nZ!\n';
     const restartSuffix = state.playing ? `\n/z ${state.activeBank + 1} 1` : '';
     sendAtomicScript(stopPrefix + buildFullSkScript(true, state.playing) + restartSuffix);
   }
