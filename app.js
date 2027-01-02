@@ -3,7 +3,7 @@
  */
 
 const SK_SDSV_VERSION = '0.9.1';
-const SK_SDSV_BUILD = 'b9';
+const SK_SDSV_BUILD = 'b10';
 const STEPS = 16;
 const BANKS = 4;
 const MOD_VOICES = [0, 3, 6, 9, 12, 15, 21, 18];
@@ -104,13 +104,13 @@ const MOD_FX_DEFAULTS = {
   filtChop: 0,
   noiseStutter: 0,
   clang: 0,
+  sampleHold: 0,
   bitCrush: 0
 };
 
 const DEFAULT_MODS = {
   panLfo: 0,
   clangRatio: 1.41,
-  sampleHold: 0,
   humanize: 0,
   kitPitch: 0,
   reverbType: 1,
@@ -845,12 +845,12 @@ function modConfigLines(mod, params, kitPitch = 0) {
     lines.push(
       `voice ${mod.vTone} wave 6 amp ${params.toneLvl.toFixed(1)} ${cyFilt} ` +
       `${cyEnv}${revFm} ` +
-      `pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)} bc6 ` +
+      `pan ${params.pan.toFixed(2)} chorus ${(params.chorus / 100).toFixed(2)} reverb ${(params.reverb / 100).toFixed(2)} q 6 ` +
       `voice_link_gate ${mod.vNoise},${mod.vClick} voice_link_sync ${mod.vNoise},${mod.vClick}`,
       `voice ${mod.vTone} [${mod.code}_CYM] vt`,
       `voice ${mod.vNoise} wave 1 midi_note ${pitch} freq_ratio 1.47 amp ${(params.noiseLvl - 4).toFixed(1)} ` +
       `filter_mode 2,1 filter_freq 5400 filter_res 2.2 ` +
-      `${metalEnv} env 2 0.001 ${pDec.toFixed(3)} 0 0.02 pitch_env_depth ${params.bend.toFixed(2)} pan ${params.pan.toFixed(2)} bc6`,
+      `${metalEnv} env 2 0.001 ${pDec.toFixed(3)} 0 0.02 pitch_env_depth ${params.bend.toFixed(2)} pan ${params.pan.toFixed(2)} q 6`,
       `voice ${mod.vNoise} [${mod.code}_METAL] vt`,
       `voice ${mod.vClick} wave 6 amp ${revClick.toFixed(1)} ` +
       `filter_mode 1,1 filter_freq ${mod.clickFreq} filter_res ${mod.clickRes} env 0 0.0005 0.006 0 0.002 ` +
@@ -935,12 +935,12 @@ function modFxLines(mod, params) {
   const fxTarget = (mod.vNoise >= 0 && mod.id !== 'cy' && mod.id !== 'cr') ? mod.vNoise : mod.vTone;
   lines.push(`voice ${fxTarget} lfo FILT ${filtHz} ${filtChop} SQR lfo AMP ${ampHz} ${stutter} SQR`);
 
-  const sh = (m.sampleHold || 0).toFixed(3);
-  const bcBits = crush > 0 ? Math.max(1, Math.round(14 - crush / 8)) : 0;
+  const sh = Number(params.sampleHold || 0).toFixed(3);
+  const bcBits = crush > 0 ? Math.max(1, Math.round(12 - crush / 8.5)) : 0;
   for (const v of [mod.vTone, mod.vNoise, mod.vClick]) {
     if (v < 0) continue;
     const vBc = (mod.id === 'cy' || mod.id === 'cr') && bcBits === 0 ? 6 : bcBits;
-    lines.push(`voice ${v} sample_hold ${sh} bc${vBc}`);
+    lines.push(`voice ${v} sample_hold ${sh} q ${vBc}`);
   }
   return lines;
 }
@@ -1405,7 +1405,7 @@ function syncModuleParam(mod, key, val) {
     let code = `voice ${mod.vTone} reverb ${r}`;
     if (mod.vNoise >= 0) code += ` voice ${mod.vNoise} reverb ${r}`;
     sendSkode(code);
-  } else if (key === 'wobble' || key === 'filtChop' || key === 'noiseStutter' || key === 'clang' || key === 'bitCrush') {
+  } else if (key === 'wobble' || key === 'filtChop' || key === 'noiseStutter' || key === 'clang' || key === 'sampleHold' || key === 'bitCrush') {
     sendSkode(modFxLines(mod, state.kit[mod.id]).join('\n'));
   }
 }
@@ -1552,6 +1552,7 @@ function renderSoundKnobs() {
     { key: 'chorus', label: 'CHORUS', min: 0, max: 100, step: 1, skMod: true, fmt: v => `${Math.round(v)}%` },
     { key: 'reverb', label: 'REVERB', min: 0, max: 100, step: 1, skMod: true, fmt: v => `${Math.round(v)}%` },
     { key: 'clang', label: 'FM CLANG', min: 0, max: 450, step: 5, skMod: true, fmt: v => `${Math.round(v)}` },
+    { key: 'sampleHold', label: 'STARVE S&H', min: 0, max: 0.8, step: 0.01, skMod: true, fmt: v => `${v.toFixed(2)}` },
     { key: 'bitCrush', label: 'BIT CRUSH', min: 0, max: 90, step: 1, skMod: true, fmt: v => `${Math.round(v)}%` },
     { key: 'wobble', label: 'LFO WOBBLE', min: 0, max: 36, step: 0.5, skMod: true, fmt: v => `${v.toFixed(1)}` },
     { key: 'filtChop', label: 'FILT CHOP', min: 0, max: 3200, step: 25, skMod: true, fmt: v => `${Math.round(v)}` },
@@ -1828,7 +1829,6 @@ function renderHackKnobs() {
   const defs = [
     { key: 'panLfo', label: 'PAN LFO', min: 0, max: 100, step: 1, fmt: v => `${Math.round(v)}%` },
     { key: 'clangRatio', label: 'CLANG RATIO', min: 0.5, max: 4.0, step: 0.05, fmt: v => `${v.toFixed(2)}x` },
-    { key: 'sampleHold', label: 'STARVE S&H', min: 0, max: 0.8, step: 0.01, fmt: v => `${v.toFixed(2)}` },
     { key: 'humanize', label: 'HUMANIZE', min: 0, max: 100, step: 1, fmt: v => `${Math.round(v)}%` },
     { key: 'kitPitch', label: 'KIT PITCH', min: -12, max: 12, step: 1, fmt: v => `${v >= 0 ? '+' : ''}${v}st` }
   ];
@@ -2059,6 +2059,7 @@ function bendSingleModule(mod) {
   k.filtChop = Math.random() < 0.5 ? Math.round(Math.random() * 2200) : 0;
   k.noiseStutter = Math.random() < 0.45 ? +(Math.random() * 14).toFixed(1) : 0;
   k.clang = Math.random() < 0.55 ? Math.round(Math.random() * 320) : 0;
+  k.sampleHold = Math.random() < 0.45 ? +(Math.random() * 0.35).toFixed(2) : 0;
   k.bitCrush = Math.random() < 0.45 ? Math.round(Math.random() * 55) : 0;
 }
 
@@ -2071,7 +2072,6 @@ function bendKit() {
   const target = $('bendTargetSelect')?.value || 'all';
 
   if (target === 'all' || target === 'mods') {
-    state.mods.sampleHold = +(Math.random() * 0.35).toFixed(2);
     state.mods.panLfo = Math.round(Math.random() * 60);
   }
   if (target === 'all') {
